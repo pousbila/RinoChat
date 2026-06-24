@@ -1,0 +1,1 @@
+/* RinoChat — shared JS utilities */

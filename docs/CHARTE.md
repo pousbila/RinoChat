@@ -1,0 +1,143 @@
+# Charte graphique — RinoChat
+
+## 1. Règle absolue
+
+> **Jamais de couleur ou de police en dur dans les templates ou les fichiers CSS des apps.**
+> Toujours utiliser les variables CSS définies dans `static/css/base.css`.
+
+Les templates injectent uniquement des classes sémantiques (`.btn`, `.bubble`, `.card`, etc.). La valeur concrète (couleur, taille, police) est portée exclusivement par les variables CSS de `base.css`.
+
+---
+
+## 2. Palette de couleurs
+
+### Mode clair (`:root`)
+
+| Variable CSS | Valeur hex | Usage |
+|--------------|-----------|-------|
+| `--color-bg` | `#F1EFE8` | Fond général de l'application |
+| `--color-surface` | `#FFFFFF` | Cartes, panneaux, bulles reçues |
+| `--color-surface-alt` | `#E8E6DF` | Fond secondaire (sidebar, inputs) |
+| `--color-primary` | `#0E7C8C` | Accent principal (boutons, anneau statut) |
+| `--color-primary-dark` | `#0A5F6D` | Hover / focus sur primaire |
+| `--color-primary-light` | `#E0F4F6` | Fond léger accent (badges, highlights) |
+| `--color-bubble-out` | `#0E7C8C` | Bulle message envoyé (fond) |
+| `--color-bubble-out-text` | `#FFFFFF` | Texte bulle envoyée |
+| `--color-bubble-in` | `#FFFFFF` | Bulle message reçu (fond) |
+| `--color-bubble-in-text` | `#1A1A1A` | Texte bulle reçue |
+| `--color-text` | `#1A1A1A` | Texte principal |
+| `--color-text-secondary` | `#6B7280` | Texte secondaire, timestamps, placeholders |
+| `--color-border` | `#D1CFC8` | Séparateurs, bordures |
+| `--color-danger` | `#DC2626` | Erreurs, blocage, suppression |
+| `--color-warning` | `#D97706` | Avertissements |
+| `--color-info` | `#2563EB` | Liens, indicateurs d'information |
+| `--color-success` | `#16A34A` | Confirmations, succès |
+| `--color-overlay` | `rgba(0,0,0,0.45)` | Modales, overlays plein écran |
+
+### Mode sombre (`[data-theme="dark"]`)
+
+| Variable CSS | Valeur hex | Usage |
+|--------------|-----------|-------|
+| `--color-bg` | `#0F1115` | Fond général |
+| `--color-surface` | `#1A1D23` | Cartes, panneaux |
+| `--color-surface-alt` | `#22262E` | Fond secondaire (sidebar, inputs) |
+| `--color-primary` | `#3FD0E0` | Accent principal |
+| `--color-primary-dark` | `#2BB8C8` | Hover / focus |
+| `--color-primary-light` | `#0E2F33` | Fond léger accent |
+| `--color-bubble-out` | `#3FD0E0` | Bulle message envoyé (fond) |
+| `--color-bubble-out-text` | `#0F1115` | Texte bulle envoyée |
+| `--color-bubble-in` | `#22262E` | Bulle message reçu (fond) |
+| `--color-bubble-in-text` | `#E5E7EB` | Texte bulle reçue |
+| `--color-text` | `#E5E7EB` | Texte principal |
+| `--color-text-secondary` | `#9CA3AF` | Texte secondaire |
+| `--color-border` | `#2E3340` | Séparateurs, bordures |
+| `--color-danger` | `#EF4444` | Erreurs |
+| `--color-warning` | `#F59E0B` | Avertissements |
+| `--color-info` | `#3B82F6` | Liens |
+| `--color-success` | `#22C55E` | Confirmations, succès |
+| `--color-overlay` | `rgba(0,0,0,0.65)` | Overlays |
+
+---
+
+## 3. Typographie
+
+### 3.1 Polices disponibles
+
+| Famille | Variable CSS | Valeur `data-font` | Source |
+|---------|-----------|--------------------|--------|
+| Inter | `--font-family` → `'Inter', sans-serif` | `inter` | Google Fonts |
+| Nunito | `--font-family` → `'Nunito', sans-serif` | `nunito` | Google Fonts |
+| Mulish | `--font-family` → `'Mulish', sans-serif` | `mulish` | Google Fonts |
+| Source Sans 3 | `--font-family` → `'Source Sans 3', sans-serif` | `source_sans` | Google Fonts |
+
+**Police par défaut :** Inter.
+
+### 3.2 Police configurable par l'utilisateur
+
+La police est un paramètre utilisateur stocké dans `UserSettings.font_family` (valeurs : `inter`, `nunito`, `mulish`, `source_sans`).
+
+Le template de base applique la police via l'attribut `data-font` sur le `<body>` :
+
+```html
+<body data-theme="{{ request.user.settings.theme }}"
+      data-font="{{ request.user.settings.font_family }}">
+```
+
+Dans `static/css/base.css`, chaque valeur de `data-font` surcharge `--font-family` :
+
+```css
+:root { --font-family: 'Inter', sans-serif; }
+
+body[data-font="nunito"]      { --font-family: 'Nunito', sans-serif; }
+body[data-font="mulish"]      { --font-family: 'Mulish', sans-serif; }
+body[data-font="source_sans"] { --font-family: 'Source Sans 3', sans-serif; }
+```
+
+Tout élément utilise `font-family: var(--font-family)` — jamais une valeur littérale.
+
+### 3.3 Échelle typographique
+
+| Variable CSS | Valeur | Usage |
+|--------------|--------|-------|
+| `--font-size-xs` | `0.75rem` | Timestamps, labels secondaires |
+| `--font-size-sm` | `0.875rem` | Texte secondaire, métadonnées |
+| `--font-size-base` | `1rem` | Corps de texte, messages |
+| `--font-size-md` | `1.125rem` | Titres de conversation |
+| `--font-size-lg` | `1.25rem` | Titres de section |
+| `--font-size-xl` | `1.5rem` | Titres de page |
+
+---
+
+## 4. Classes CSS disponibles
+
+Ces classes sont définies dans `static/css/base.css` et utilisables directement dans les templates.
+
+| Classe | Usage |
+|--------|-------|
+| `.btn` | Bouton d'action principal (utilise `--color-primary`) |
+| `.btn-danger` | Bouton destructif (utilise `--color-danger`) |
+| `.btn-ghost` | Bouton secondaire sans fond |
+| `.bubble` | Bulle de message — ajouter `.bubble--out` (envoyé) ou `.bubble--in` (reçu) |
+| `.card` | Conteneur surface avec ombre légère |
+| `.avatar` | Image de profil circulaire — variantes `.avatar--sm`, `.avatar--md`, `.avatar--lg` |
+| `.field` | Champ de formulaire (input, textarea) |
+| `.field--error` | État d'erreur sur un champ |
+| `.badge` | Compteur de messages non lus |
+| `.divider` | Séparateur horizontal |
+| `.overlay` | Fond semi-transparent pour modales |
+
+---
+
+## 5. Espacement et rayons
+
+| Variable CSS | Valeur | Usage |
+|--------------|--------|-------|
+| `--radius-sm` | `4px` | Champs, petits éléments |
+| `--radius-md` | `8px` | Cartes, boutons |
+| `--radius-lg` | `16px` | Bulles de messages |
+| `--radius-full` | `9999px` | Avatars, badges |
+| `--spacing-xs` | `4px` | Micro-espacement |
+| `--spacing-sm` | `8px` | Espacement compact |
+| `--spacing-md` | `16px` | Espacement standard |
+| `--spacing-lg` | `24px` | Espacement large |
+| `--spacing-xl` | `32px` | Espacement section |

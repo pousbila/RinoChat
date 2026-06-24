@@ -1,0 +1,1 @@
+"""RinoChat core application package."""

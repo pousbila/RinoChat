@@ -1,0 +1,1 @@
+"""Factories for community models."""

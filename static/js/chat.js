@@ -1,0 +1,1 @@
+/* RinoChat — chat UI interactions */
