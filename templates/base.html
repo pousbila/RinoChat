@@ -1,1 +1,54 @@
-<!-- RinoChat base template -->
+<!DOCTYPE html>
+<html lang="fr"
+      {# data-theme : applique le mode clair/sombre via les variables CSS de base.css #}
+      data-theme="light"
+      {# data-font : applique la police choisie dans les paramètres utilisateur #}
+      {# Si l'utilisateur est connecté et a une police configurée, on l'applique #}
+      data-font="{% if request.user.is_authenticated and request.user.settings %}{{ request.user.settings.font_family }}{% else %}inter{% endif %}">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  {# Titre de la page : chaque template enfant peut le surcharger via le bloc title #}
+  <title>{% block title %}RinoChat{% endblock %} — RinoChat</title>
+
+  {# Google Fonts : chargement des 4 polices configurables (AGENT.md §5) #}
+  {# On les charge toutes pour que le changement de police soit instantané #}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Mulish:wght@400;500;600&family=Nunito:wght@400;500;600&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet">
+
+  {# base.css DOIT être chargé en premier : contient toutes les variables CSS #}
+  {# RÈGLE ABSOLUE : jamais de couleur ou police en dur dans les templates #}
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'css/base.css' %}">
+  <link rel="stylesheet" href="{% static 'css/components.css' %}">
+
+  {# Bloc CSS supplémentaire pour les pages spécifiques #}
+  {% block extra_css %}{% endblock %}
+</head>
+
+<body>
+
+  {# ── Barre de navigation ─────────────────────────────────────────── #}
+  {% include "partials/navbar.html" %}
+
+  {# ── Messages flash Django (succès, erreur, avertissement) ──────── #}
+  {# Affichés automatiquement sur toutes les pages grâce à ce include #}
+  {% include "partials/flash_messages.html" %}
+
+  {# ── Contenu principal de la page ───────────────────────────────── #}
+  {# Chaque template enfant remplit ce bloc avec son propre contenu #}
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  {# ── Pied de page ────────────────────────────────────────────────── #}
+  {% include "partials/footer.html" %}
+
+  {# Bloc JS supplémentaire pour les pages spécifiques (WebSocket, etc.) #}
+  {% block extra_js %}{% endblock %}
+
+</body>
+</html>

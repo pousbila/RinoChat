@@ -7,6 +7,9 @@ from django.urls import include, path
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    # Routes HTML (templates Django) — accessibles via le navigateur
+    path("accounts/", include("accounts.urls")),
+    # Routes API REST (JSON) — accessibles via fetch() ou clients externes
     path("api/accounts/", include("accounts.urls")),
     path("api/chat/", include("chat.urls")),
     path("api/statuses/", include("statuses.urls")),

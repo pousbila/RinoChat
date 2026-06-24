@@ -1,1 +1,137 @@
-<!-- Register page -->
+{% extends "base.html" %}
+{# Ce template hérite de base.html qui fournit la structure HTML complète #}
+{# (head, navbar, flash messages, footer) #}
+
+{% block title %}Inscription{% endblock %}
+
+{% block extra_css %}
+{# CSS spécifique aux pages de paramètres/auth #}
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/settings.css' %}">
+{% endblock %}
+
+{% block content %}
+{#
+  Page d'inscription RinoChat.
+
+  Toutes les couleurs et polices utilisent les variables CSS de base.css :
+    - var(--color-bg)       : fond de la page
+    - var(--color-surface)  : fond du formulaire (carte blanche)
+    - var(--color-primary)  : bouton principal (accent)
+    - var(--color-text)     : texte principal
+    - var(--color-danger)   : messages d'erreur
+    - var(--font-family)    : police configurée par l'utilisateur
+  JAMAIS de valeur hexadécimale ou de nom de police en dur ici.
+#}
+
+<div class="auth-page">
+  <div class="card auth-card">
+
+    {# En-tête du formulaire #}
+    <div class="auth-header">
+      <h1 class="auth-title">Créer un compte</h1>
+      <p class="auth-subtitle">Rejoignez RinoChat et commencez à discuter</p>
+    </div>
+
+    {#
+      Formulaire d'inscription.
+      action="" : soumet au même endpoint (POST /api/accounts/register/)
+      method="post" : obligatoire pour une requête mutante (création de données)
+      csrf_token : protection CSRF obligatoire sur tous les formulaires POST (AGENT.md §4)
+    #}
+    <form class="auth-form" method="post" action="{% url 'accounts:register' %}">
+      {% csrf_token %}
+
+      {# ── Champ display_name ─────────────────────────────────────── #}
+      <div class="field-group">
+        <label class="field-label" for="display_name">
+          Nom d'affichage
+        </label>
+        <input
+          class="field {% if errors.display_name %}field--error{% endif %}"
+          type="text"
+          id="display_name"
+          name="display_name"
+          placeholder="Alice Dupont"
+          value="{{ form_data.display_name|default:'' }}"
+          minlength="2"
+          maxlength="50"
+          required
+          autocomplete="name"
+        >
+        {# Affiche l'erreur du champ si présente (retournée par la vue) #}
+        {% if errors.display_name %}
+          <span class="field-error">{{ errors.display_name|first }}</span>
+        {% endif %}
+      </div>
+
+      {# ── Champ email ────────────────────────────────────────────── #}
+      <div class="field-group">
+        <label class="field-label" for="email">
+          Adresse email
+        </label>
+        <input
+          class="field {% if errors.email %}field--error{% endif %}"
+          type="email"
+          id="email"
+          name="email"
+          placeholder="alice@example.com"
+          value="{{ form_data.email|default:'' }}"
+          required
+          autocomplete="email"
+        >
+        {% if errors.email %}
+          <span class="field-error">{{ errors.email|first }}</span>
+        {% endif %}
+      </div>
+
+      {# ── Champ password ─────────────────────────────────────────── #}
+      <div class="field-group">
+        <label class="field-label" for="password">
+          Mot de passe
+        </label>
+        <input
+          class="field {% if errors.password %}field--error{% endif %}"
+          type="password"
+          id="password"
+          name="password"
+          placeholder="Minimum 8 caractères"
+          minlength="8"
+          required
+          autocomplete="new-password"
+        >
+        {# Aide contextuelle sur les règles du mot de passe (PRD §2.1) #}
+        <span class="field-hint">
+          8 caractères minimum · 1 majuscule · 1 minuscule · 1 chiffre
+        </span>
+        {% if errors.password %}
+          <span class="field-error">{{ errors.password|first }}</span>
+        {% endif %}
+      </div>
+
+      {# ── Erreurs globales (non liées à un champ spécifique) ──────── #}
+      {% if errors.non_field_errors %}
+        <div class="alert alert--error">
+          {{ errors.non_field_errors|first }}
+        </div>
+      {% endif %}
+
+      {# ── Bouton de soumission ────────────────────────────────────── #}
+      <button class="btn btn--full" type="submit">
+        Créer mon compte
+      </button>
+
+    </form>
+
+    {# ── Lien vers la connexion ──────────────────────────────────── #}
+    <div class="auth-footer">
+      <p>
+        Déjà un compte ?
+        <a class="link" href="{% url 'accounts:login' %}">Se connecter</a>
+      </p>
+    </div>
+
+  </div>
+</div>
+
+{% endblock %}

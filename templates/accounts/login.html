@@ -1,1 +1,85 @@
-<!-- Login page -->
+{% extends "base.html" %}
+
+{% block title %}Connexion{% endblock %}
+
+{% block extra_css %}
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/settings.css' %}">
+{% endblock %}
+
+{% block content %}
+{#
+  Page de connexion RinoChat.
+  Mêmes règles que register.html : variables CSS uniquement, jamais de valeur en dur.
+#}
+
+<div class="auth-page">
+  <div class="card auth-card">
+
+    <div class="auth-header">
+      <h1 class="auth-title">Se connecter</h1>
+      <p class="auth-subtitle">Content de vous revoir !</p>
+    </div>
+
+    <form class="auth-form" method="post" action="{% url 'accounts:login' %}">
+      {% csrf_token %}
+
+      {# ── Champ email ────────────────────────────────────────────── #}
+      <div class="field-group">
+        <label class="field-label" for="email">Adresse email</label>
+        <input
+          class="field {% if errors.email %}field--error{% endif %}"
+          type="email"
+          id="email"
+          name="email"
+          placeholder="alice@example.com"
+          value="{{ form_data.email|default:'' }}"
+          required
+          autocomplete="email"
+        >
+        {% if errors.email %}
+          <span class="field-error">{{ errors.email|first }}</span>
+        {% endif %}
+      </div>
+
+      {# ── Champ password ─────────────────────────────────────────── #}
+      <div class="field-group">
+        <label class="field-label" for="password">Mot de passe</label>
+        <input
+          class="field {% if errors.password %}field--error{% endif %}"
+          type="password"
+          id="password"
+          name="password"
+          placeholder="Votre mot de passe"
+          required
+          autocomplete="current-password"
+        >
+        {% if errors.password %}
+          <span class="field-error">{{ errors.password|first }}</span>
+        {% endif %}
+      </div>
+
+      {# ── Erreurs globales (identifiants incorrects) ──────────────── #}
+      {% if errors.non_field_errors %}
+        <div class="alert alert--error">
+          {{ errors.non_field_errors|first }}
+        </div>
+      {% endif %}
+
+      <button class="btn btn--full" type="submit">
+        Se connecter
+      </button>
+
+    </form>
+
+    <div class="auth-footer">
+      <p>
+        Pas encore de compte ?
+        <a class="link" href="{% url 'accounts:register' %}">S'inscrire</a>
+      </p>
+    </div>
+
+  </div>
+</div>
+
+{% endblock %}

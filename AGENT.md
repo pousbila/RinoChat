@@ -164,24 +164,95 @@ typing.stop       → utilisateur a arrêté d'écrire
 
 ---
 
-## 7. Workflow de développement par feature
+## 7. Workflow autonome de développement par feature
 
-Pour chaque nouvelle feature, toujours dans cet ordre :
+> **Règle absolue** : dès qu'une feature est demandée, l'agent l'exécute
+> de bout en bout de manière **entièrement autonome**, sans demander
+> de validation intermédiaire, jusqu'à la présentation finale.
+> L'agent ne s'arrête PAS entre les étapes.
+
+### Étapes obligatoires dans l'ordre strict
+
+#### ÉTAPE 1 — Branche Git
+```
+git checkout -b feat/nom-de-la-feature
+```
+Créer une branche dédiée avant tout code. Nommage : `feat/`, `fix/`, `chore/`.
+
+#### ÉTAPE 2 — Modèle + Migration (si nouveau modèle)
+- Créer ou mettre à jour le modèle dans `app/models/nom_modele.py`
+- Exporter depuis `app/models/__init__.py`
+- Générer la migration : `python manage.py makemigrations`
+- Ne jamais modifier la base manuellement
+
+#### ÉTAPE 3 — 🔴 TDD RED : tests du service
+- Écrire les tests unitaires dans `app/tests/test_services.py` **avant** le service
+- Vérifier que les tests échouent (ImportError ou AssertionError attendu)
+- Lancer : `pytest app/tests/test_services.py -v`
+- Documenter chaque test en français : intention, cas testé, pourquoi
+
+#### ÉTAPE 4 — 🟢 TDD GREEN : service métier
+- Implémenter la logique dans `app/services/nom_service.py`
+- Règle : **zéro logique métier** dans les vues ou serializers
+- Lancer les tests jusqu'à 100 % de passage
+- Documenter chaque fonction en français : paramètres, retour, effets de bord
+
+#### ÉTAPE 5 — Serializer
+- Créer dans `app/serializers/nom_serializer.py`
+- Validation de format uniquement (pas de logique métier)
+- Documenter les champs et les contraintes
+
+#### ÉTAPE 6 — Vue API
+- Créer dans `app/views/nom_view.py` — vue **fine** : reçoit, délègue au service, répond
+- Brancher dans `app/urls.py`
+- Inclure dans `config/urls.py` si nouveau préfixe
+- Documenter la route, les codes HTTP retournés
+
+#### ÉTAPE 7 — Template HTML (si vue HTML)
+- Créer dans `templates/app/nom_template.html`
+- Hériter de `base.html`
+- Utiliser **uniquement** les variables CSS de `static/css/base.css`
+- Jamais de couleur ou police en dur
+
+#### ÉTAPE 8 — Tests d'intégration de la vue
+- Écrire dans `app/tests/test_views.py`
+- Tester les codes HTTP, les réponses, les cas d'erreur
+- Lancer : `pytest app/tests/ -v`
+- Couverture cible : ≥ 70 % sur `chat`, `accounts`, `statuses`
+
+#### ÉTAPE 9 — Présentation finale et attente de validation
+
+Avant tout commit, l'agent **s'arrête** et présente un résumé complet :
 
 ```
-1. Modèle Django + migration
-2. Tests unitaires du modèle (TDD — écrire le test avant le code)
-3. Service (logique métier)
-4. Tests du service
-5. Vue (fine, délègue au service)
-6. Tests de la vue (intégration)
-7. Template HTML (utilise les variables CSS de base.css)
-8. Test manuel dans le navigateur
-9. git commit
+✅ Feature : nom de la feature
+📁 Fichiers créés/modifiés : liste
+🧪 Tests : X passent / X total
+🌿 Branche : feat/nom-de-la-feature
+📋 Prochaine feature suggérée : ...
 ```
 
-Ne passer à la feature suivante que lorsque la feature en cours
-est complète de bout en bout, testée, et fonctionnelle visuellement.
+L'agent attend le **feu vert explicite** de l'utilisateur avant de committer.
+
+#### ÉTAPE 10 — Commit Git (uniquement après validation)
+
+Une fois l'accord reçu, l'agent exécute :
+```
+git add .
+git commit -m "feat(app): description courte de la feature"
+```
+Format de commit conventionnel : `feat`, `fix`, `chore`, `docs`, `test`.
+Le message de commit est proposé par l'agent dans la présentation finale.
+
+### Règles d'exécution autonome
+
+- L'agent **ne demande pas de validation** entre les étapes 1 et 8
+- L'agent **s'arrête obligatoirement** après l'étape 8 pour présentation
+- L'agent **ne committe jamais** sans accord explicite de l'utilisateur
+- L'agent **relit AGENT.md** au début de chaque feature
+- Si un fichier existe déjà, l'agent le lit avant de le modifier
+- Si un test échoue après GREEN, l'agent corrige avant de continuer
+- L'agent **ne passe jamais** à la feature suivante sans que tous les tests passent
 
 ---
 
@@ -219,7 +290,8 @@ La liste complète est dans `PRD.md` section 3.
 3. Lire SCHEMA.md (base de données)
 4. Lire docs/CHARTE.md (design)
 5. Identifier la feature en cours de développement
-6. Suivre le workflow section 7 ci-dessus
+6. Exécuter le workflow autonome section 7 de bout en bout
 ```
 
 *Ne jamais commencer à coder sans avoir lu ces 4 fichiers.*
+*Ne jamais s'arrêter en milieu de feature — exécuter toutes les étapes jusqu'au commit.*
