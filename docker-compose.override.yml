@@ -23,7 +23,7 @@ services:
       dockerfile: docker/Dockerfile
       target: development   # cible l'étape development du multi-stage build
     # runserver détecte les changements de fichiers Python et se recharge
-    # automatiquement. C'est le hot reload Django natif.
+    # automatiquement en mode DEBUG (activé par défaut)
     command: python manage.py runserver 0.0.0.0:8000
     environment:
       # Surcharge le settings module pour utiliser development.py
@@ -32,31 +32,34 @@ services:
       # Linux via les volumes montés. WATCHFILES_FORCE_POLLING force watchfiles
       # à utiliser le polling au lieu des événements filesystem natifs.
       WATCHFILES_FORCE_POLLING: "true"
+      # Réduire l'intervalle de polling pour détecter plus rapidement les changements
+      WATCHFILES_POLL_DELAY_MS: "50"
     volumes:
       # Monte tout le code source dans le conteneur.
       # Chaque modification de fichier est immédiatement visible
       # sans reconstruire l'image Docker.
       - .:/app
-      - media_data:/app/media
-      # Monte le dossier local media/emails pour lire les OTP facilement
-      - ./media/emails:/app/media/emails
+      # Monte le dossier media local pour les fichiers uploadés et emails
+      - ./media:/app/media
 
   # ── Worker Celery en dev ─────────────────────────────────────
   celery_worker:
     build:
       context: .
       dockerfile: docker/Dockerfile
+      target: development
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.development
     volumes:
       - .:/app
-      - media_data:/app/media
+      - ./media:/app/media
 
   # ── Beat Celery en dev ───────────────────────────────────────
   celery_beat:
     build:
       context: .
       dockerfile: docker/Dockerfile
+      target: development
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.development
     volumes:

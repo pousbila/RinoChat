@@ -85,7 +85,8 @@ services:
   celery_worker:
     build:
       context: .
-      dockerfile: docker/Dockerfile.prod
+      dockerfile: docker/Dockerfile
+      target: production
     command: celery -A config worker -l info
     env_file:
       - .env
@@ -108,7 +109,8 @@ services:
   celery_beat:
     build:
       context: .
-      dockerfile: docker/Dockerfile.prod
+      dockerfile: docker/Dockerfile
+      target: production
     command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
     env_file:
       - .env

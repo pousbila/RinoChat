@@ -39,6 +39,7 @@ FROM base AS development
 # En dev, on ne copie PAS le code (monté via volume dans docker-compose)
 # L'entrypoint reste le même
 ENTRYPOINT ["/entrypoint.sh"]
+CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
 
 # ── Étape 3 : Production ───────────────────────────────────────
 FROM base AS production
