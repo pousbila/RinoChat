@@ -1,217 +1,267 @@
-"""
-Service d'authentification — accounts/services/auth.py
+"""Services métier d'authentification."""
 
-Principe fondamental (AGENT.md §4) :
-  Toute la logique métier vit ICI, jamais dans les vues ni les serializers.
-  Les vues appellent ces fonctions et affichent le résultat — c'est tout.
-
-Ce fichier contient :
-  - create_user()  : inscription d'un nouvel utilisateur
-  - login_user()   : authentification et ouverture de session
-  - logout_user()  : fermeture de session
-
-Pourquoi un "service" et pas juste une méthode dans le modèle ?
-  Un service est une fonction Python ordinaire (pas liée à une classe Django).
-  C'est plus facile à tester unitairement, à réutiliser et à lire.
-  La vue appellera ces fonctions sans connaître les détails de validation.
-"""
-
+import random
 import re
+import smtplib
+from typing import Optional
 
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import BaseUserManager
+from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError
+from django.core.mail import send_mail
 from django.http import HttpRequest
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 
 from accounts.models import User
 
+MAX_LOGIN_ATTEMPTS = 5
+LOGIN_LOCK_MINUTES = 15
+OTP_EXPIRY_MINUTES = 15
+
 
 def _valider_mot_de_passe(password: str) -> None:
-    """
-    Valide la complexité du mot de passe selon les règles du PRD §2.1.
-
-    Règles :
-      - Minimum 8 caractères
-      - Au moins 1 lettre majuscule (A-Z)
-      - Au moins 1 lettre minuscule (a-z)
-      - Au moins 1 chiffre (0-9)
-
-    Paramètres :
-      password : le mot de passe en clair à valider
-
-    Lève :
-      ValidationError si une règle n'est pas respectée.
-
-    Pourquoi une fonction séparée ?
-      La validation du mot de passe peut être appelée depuis plusieurs
-      endroits (inscription, changement de mot de passe). On évite la
-      duplication en l'isolant ici.
-
-    Pourquoi les expressions régulières (re.search) ?
-      re.search(pattern, string) retourne None si le motif n'est pas trouvé.
-      - r'[A-Z]' : cherche n'importe quelle lettre majuscule
-      - r'[a-z]' : cherche n'importe quelle lettre minuscule
-      - r'[0-9]' : cherche n'importe quel chiffre
-    """
-    # ── Règle 1 : longueur minimale ──────────────────────────────
+    """Valide la complexité du mot de passe selon le PRD."""
     if len(password) < 8:
-        raise ValidationError({
-            "password": "Le mot de passe doit contenir au moins 8 caractères."
-        })
-
-    # ── Règle 2 : au moins une majuscule ─────────────────────────
-    # re.search retourne un objet Match si trouvé, None sinon
-    if not re.search(r'[A-Z]', password):
-        raise ValidationError({
-            "password": "Le mot de passe doit contenir au moins une lettre majuscule."
-        })
-
-    # ── Règle 3 : au moins une minuscule ─────────────────────────
-    if not re.search(r'[a-z]', password):
-        raise ValidationError({
-            "password": "Le mot de passe doit contenir au moins une lettre minuscule."
-        })
-
-    # ── Règle 4 : au moins un chiffre ────────────────────────────
-    if not re.search(r'[0-9]', password):
-        raise ValidationError({
-            "password": "Le mot de passe doit contenir au moins un chiffre."
-        })
+        raise ValidationError({"password": "Le mot de passe doit contenir au moins 8 caractères."})
+    if not re.search(r"[A-Z]", password):
+        raise ValidationError({"password": "Le mot de passe doit contenir au moins une lettre majuscule."})
+    if not re.search(r"[a-z]", password):
+        raise ValidationError({"password": "Le mot de passe doit contenir au moins une lettre minuscule."})
+    if not re.search(r"[0-9]", password):
+        raise ValidationError({"password": "Le mot de passe doit contenir au moins un chiffre."})
 
 
-def create_user(email: str, password: str, display_name: str) -> User:
-    """
-    Crée et persiste un nouvel utilisateur RinoChat.
-
-    C'est la fonction centrale de l'inscription (PRD §2.1, user story AUTH-01).
-    Elle orchestre toutes les étapes : validation → normalisation → création.
-
-    Paramètres :
-      email        : adresse email de l'utilisateur (identifiant unique)
-      password     : mot de passe en clair (sera hashé avant stockage)
-      display_name : nom affiché dans l'interface (2-50 caractères)
-
-    Retourne :
-      Une instance User sauvegardée en base de données.
-
-    Lève :
-      ValidationError si une validation échoue (email vide, email déjà
-      utilisé, mot de passe trop faible, display_name vide).
-
-    Exemple d'utilisation (depuis une vue) :
-      try:
-          user = create_user(email="alice@example.com",
-                             password="Motdepasse1",
-                             display_name="Alice")
-      except ValidationError as e:
-          # afficher l'erreur dans le formulaire
-          ...
-    """
-
-    # ── ÉTAPE 1 : Validation de l'email ──────────────────────────────────────
-    # On vérifie que l'email n'est pas vide avant toute autre chose.
-    # strip() supprime les espaces en début/fin pour éviter " " comme email valide.
+def _normaliser_email(email: str) -> str:
+    """Normalise et vérifie la présence de l'adresse email."""
     if not email or not email.strip():
         raise ValidationError({"email": "L'adresse email est obligatoire."})
+    return BaseUserManager.normalize_email(email.strip())
 
-    # ── ÉTAPE 2 : Normalisation de l'email ───────────────────────────────────
-    # normalize_email() met le domaine en minuscules :
-    #   "Alice@EXAMPLE.COM" → "Alice@example.com"
-    # Cela évite les doublons dus à la casse du domaine.
-    # La partie locale (avant le @) est conservée telle quelle.
-    email = BaseUserManager.normalize_email(email)
 
-    # ── ÉTAPE 3 : Vérification de l'unicité de l'email ───────────────────────
-    # On vérifie AVANT de hasher le mot de passe (opération coûteuse)
-    # pour échouer rapidement si l'email est déjà pris.
-    # filter().exists() est plus performant que get() car il ne charge
-    # pas l'objet complet depuis la base, il retourne juste True/False.
-    if User.objects.filter(email=email).exists():
-        raise ValidationError({"email": "Un compte avec cet email existe déjà."})
+def _absolute_url(request: Optional[HttpRequest], url_path: str) -> str:
+    """Construit une URL absolue compatible tests, dev et production."""
+    if request is not None:
+        return request.build_absolute_uri(url_path)
+    base_url = getattr(settings, "APP_BASE_URL", "http://testserver")
+    return f"{base_url.rstrip('/')}{url_path}"
 
-    # ── ÉTAPE 4 : Validation du display_name ─────────────────────────────────
-    if not display_name or not display_name.strip():
-        raise ValidationError({"display_name": "Le nom d'affichage est obligatoire."})
 
-    # ── ÉTAPE 5 : Validation du mot de passe ─────────────────────────────────
-    # On délègue à la fonction privée _valider_mot_de_passe()
-    # qui lève une ValidationError si une règle n'est pas respectée.
-    _valider_mot_de_passe(password)
-
-    # ── ÉTAPE 6 : Création de l'utilisateur ──────────────────────────────────
-    # User.objects.create_user() est la méthode Django recommandée pour créer
-    # un utilisateur. Elle fait 2 choses importantes :
-    #   1. Hashe le mot de passe via set_password() (PBKDF2 par défaut)
-    #   2. Sauvegarde l'objet en base de données (.save() est appelé)
-    #
-    # On utilise l'email comme username car notre User utilise l'email
-    # comme identifiant principal (pas de username séparé).
-    #
-    # is_email_verified=False : l'utilisateur doit cliquer sur le lien
-    # de confirmation email avant d'être considéré comme vérifié (PRD §2.1).
-    # is_active=True : le compte existe et peut se connecter
-    # (la vérification email est une étape séparée, pas un blocage de connexion).
-    user = User.objects.create_user(
-        username=email,          # username requis par AbstractUser — on met l'email
-        email=email,
-        password=password,       # sera hashé automatiquement par create_user()
-        display_name=display_name,
-        is_email_verified=False, # PRD §2.1 : non vérifié jusqu'au clic sur le lien
-        is_active=True,          # le compte est actif dès la création
+def _uid_token(user: User) -> tuple[str, str]:
+    """Retourne l'identifiant signé et le token Django pour un utilisateur."""
+    return (
+        urlsafe_base64_encode(force_bytes(user.pk)),
+        default_token_generator.make_token(user),
     )
 
+
+def _get_user_from_token(uidb64: str, token: str) -> User:
+    """Retrouve un utilisateur depuis uid/token ou lève une erreur métier."""
+    try:
+        user_id = force_str(urlsafe_base64_decode(uidb64))
+        user = User.objects.get(pk=user_id)
+    except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+        raise ValidationError({"token": "Lien invalide ou expiré."})
+
+    if not default_token_generator.check_token(user, token):
+        raise ValidationError({"token": "Lien invalide ou expiré."})
     return user
 
 
-def login_user(request: HttpRequest, email: str, password: str) -> User:
+def send_email_confirmation(user: User, request: Optional[HttpRequest] = None) -> None:
+    """Envoie l'email de confirmation de compte."""
+    uidb64, token = _uid_token(user)
+    url_path = reverse("accounts:confirm-email", kwargs={"uidb64": uidb64, "token": token})
+    confirmation_url = _absolute_url(request, url_path)
+    send_mail(
+        subject="Confirmez votre email RinoChat",
+        message=(
+            "Bienvenue sur RinoChat.\n\n"
+            "Confirmez votre email avec ce lien :\n"
+            f"{confirmation_url}\n\n"
+            "Si vous n'avez pas créé de compte, ignorez cet email."
+        ),
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[user.email],
+        fail_silently=False,
+    )
+
+
+def create_user(email: str, password: str, display_name: str, request: Optional[HttpRequest] = None) -> User:
+    """Crée un utilisateur et envoie son OTP de confirmation par email."""
+    email = _normaliser_email(email)
+    if User.objects.filter(email=email).exists():
+        raise ValidationError({"email": "Un compte avec cet email existe déjà."})
+    if not display_name or not display_name.strip():
+        raise ValidationError({"display_name": "Le nom d'affichage est obligatoire."})
+    _valider_mot_de_passe(password)
+
+    user = User.objects.create_user(
+        username=email,
+        email=email,
+        password=password,
+        display_name=display_name.strip(),
+        is_email_verified=False,
+        is_active=True,
+    )
+    send_email_otp(user)
+    return user
+
+
+def send_email_otp(user: User) -> str:
+    """Génère un OTP à 6 chiffres, le stocke et l'envoie par email.
+
+    Retourne l'OTP en clair (utile pour les tests).
+    Lève ValidationError si l'envoi SMTP échoue.
     """
-    Authentifie un utilisateur et ouvre sa session Django.
+    otp = f"{random.randint(0, 999999):06d}"
+    user.email_otp = otp
+    user.email_otp_expires_at = timezone.now() + timezone.timedelta(minutes=OTP_EXPIRY_MINUTES)
+    user.save(update_fields=["email_otp", "email_otp_expires_at"])
+    try:
+        send_mail(
+            subject="Votre code de confirmation RinoChat",
+            message=(
+                f"Bonjour {user.display_name},\n\n"
+                f"Votre code de confirmation est :\n\n"
+                f"    {otp}\n\n"
+                f"Ce code est valable {OTP_EXPIRY_MINUTES} minutes.\n"
+                "Si vous n'avez pas créé de compte, ignorez cet email."
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            fail_silently=False,
+        )
+    except smtplib.SMTPAuthenticationError:
+        raise ValidationError({"email": "Erreur de configuration email. Contactez l'administrateur."})
+    except Exception:
+        raise ValidationError({"email": "Impossible d'envoyer l'email. Réessayez dans quelques instants."})
+    return otp
 
-    Django gère les sessions via un cookie sécurisé (HttpOnly, SameSite=Lax).
-    Après login(), toutes les requêtes suivantes avec ce cookie sont
-    automatiquement associées à cet utilisateur via request.user.
 
-    Paramètres :
-      request  : la requête HTTP Django (nécessaire pour ouvrir la session)
-      email    : email de l'utilisateur
-      password : mot de passe en clair (comparé au hash en base)
+def verify_email_otp(user: User, otp: str) -> User:
+    """Vérifie l'OTP saisi et active le compte si correct.
 
-    Retourne :
-      L'instance User authentifiée.
-
-    Lève :
-      ValidationError si les identifiants sont incorrects ou si le
-      compte n'existe pas.
-
-    Pourquoi authenticate() et pas User.objects.get() + check_password() ?
-      authenticate() est la méthode officielle Django. Elle gère :
-      - la vérification du mot de passe via le backend d'auth configuré
-      - is_active=False (retourne None si le compte est désactivé)
-      Elle est extensible (OAuth, LDAP, etc.) sans changer le service.
+    Lève ValidationError si l'OTP est invalide ou expiré.
     """
-    # authenticate() retourne l'User si email+password correspondent,
-    # None sinon (compte inexistant, mauvais mot de passe, ou is_active=False)
-    user = authenticate(request, username=email, password=password)
+    if not user.email_otp or not user.email_otp_expires_at:
+        raise ValidationError({"otp": "Aucun code en attente. Veuillez vous réinscrire."})
+    if timezone.now() > user.email_otp_expires_at:
+        raise ValidationError({"otp": "Code expiré. Cliquez sur \"Renvoyer\" pour en obtenir un nouveau."})
+    if otp.strip() != user.email_otp:
+        raise ValidationError({"otp": "Code incorrect."})
 
+    user.is_email_verified = True
+    user.email_otp = None
+    user.email_otp_expires_at = None
+    user.save(update_fields=["is_email_verified", "email_otp", "email_otp_expires_at"])
+    return user
+
+
+def confirm_email(uidb64: str, token: str) -> User:
+    """Valide l'adresse email associée au lien signé."""
+    user = _get_user_from_token(uidb64, token)
+    if not user.is_email_verified:
+        user.is_email_verified = True
+        user.login_failed_attempts = 0
+        user.login_locked_until = None
+        user.save(update_fields=["is_email_verified", "login_failed_attempts", "login_locked_until"])
+    return user
+
+
+def _enregistrer_echec_connexion(user: Optional[User]) -> None:
+    """Incrémente les échecs et verrouille le compte au seuil PRD."""
     if user is None:
-        raise ValidationError({
-            "non_field_errors": "Email ou mot de passe incorrect."
-        })
+        return
+    user.login_failed_attempts += 1
+    update_fields = ["login_failed_attempts"]
+    if user.login_failed_attempts >= MAX_LOGIN_ATTEMPTS:
+        user.login_locked_until = timezone.now() + timezone.timedelta(minutes=LOGIN_LOCK_MINUTES)
+        update_fields.append("login_locked_until")
+    user.save(update_fields=update_fields)
 
-    # login() crée la session côté serveur et envoie le cookie de session
-    # au navigateur. Toutes les requêtes suivantes seront authentifiées.
+
+def login_user(request: HttpRequest, email: str, password: str) -> User:
+    """Authentifie un utilisateur, applique le verrouillage et ouvre la session."""
+    email = _normaliser_email(email)
+    user_for_lock = User.objects.filter(email=email).first()
+
+    if user_for_lock and user_for_lock.login_locked_until:
+        if user_for_lock.login_locked_until > timezone.now():
+            raise ValidationError({"non_field_errors": "Compte temporairement verrouillé. Réessayez plus tard."})
+        user_for_lock.login_failed_attempts = 0
+        user_for_lock.login_locked_until = None
+        user_for_lock.save(update_fields=["login_failed_attempts", "login_locked_until"])
+
+    user = authenticate(request, username=email, password=password)
+    if user is None:
+        _enregistrer_echec_connexion(user_for_lock)
+        raise ValidationError({"non_field_errors": "Email ou mot de passe incorrect."})
+
+    if not user.is_email_verified:
+        raise ValidationError({"email": "Veuillez confirmer votre email avant de vous connecter."})
+
+    if user.login_failed_attempts or user.login_locked_until:
+        user.login_failed_attempts = 0
+        user.login_locked_until = None
+        user.save(update_fields=["login_failed_attempts", "login_locked_until"])
+
     login(request, user)
     return user
 
 
 def logout_user(request: HttpRequest) -> None:
-    """
-    Ferme la session de l'utilisateur connecté.
-
-    logout() supprime les données de session côté serveur et invalide
-    le cookie de session. L'utilisateur devra se reconnecter.
-
-    Paramètres :
-      request : la requête HTTP Django (contient la session à fermer)
-    """
+    """Ferme la session de l'utilisateur connecté."""
     logout(request)
+
+
+def request_password_reset(email: str, request: Optional[HttpRequest] = None) -> None:
+    """Envoie un lien de reset sans révéler si l'email existe."""
+    email = _normaliser_email(email)
+    user = User.objects.filter(email=email, is_active=True).first()
+    if user is None:
+        return
+
+    uidb64, token = _uid_token(user)
+    url_path = reverse("accounts:password-reset-confirm", kwargs={"uidb64": uidb64, "token": token})
+    reset_url = _absolute_url(request, url_path)
+    try:
+        send_mail(
+            subject="Reinitialisation de votre mot de passe RinoChat",
+            message=(
+                "Vous avez demandé à réinitialiser votre mot de passe.\n\n"
+                "Utilisez ce lien valable 1 heure :\n"
+                f"{reset_url}\n\n"
+                "Si vous n'êtes pas à l'origine de cette demande, ignorez cet email."
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            fail_silently=False,
+        )
+    except Exception:
+        pass  # Ne pas révéler si l'email existe en cas d'échec SMTP
+
+
+def reset_password(uidb64: str, token: str, password: str) -> User:
+    """Change le mot de passe via un lien signé à usage unique."""
+    _valider_mot_de_passe(password)
+    user = _get_user_from_token(uidb64, token)
+    user.set_password(password)
+    user.login_failed_attempts = 0
+    user.login_locked_until = None
+    user.save(update_fields=["password", "login_failed_attempts", "login_locked_until"])
+    try:
+        send_mail(
+            subject="Votre mot de passe RinoChat a été modifié",
+            message="Votre mot de passe RinoChat vient d'être modifié.",
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            fail_silently=True,
+        )
+    except Exception:
+        pass
+    return user

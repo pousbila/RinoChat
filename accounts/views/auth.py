@@ -1,101 +1,67 @@
-"""
-Vues d'authentification — accounts/views/auth.py
+"""Vues fines d'authentification."""
 
-Principe fondamental (AGENT.md §4) :
-  Une vue est FINE : elle reçoit la requête, valide le format via
-  le serializer, délègue la logique au service, et retourne une réponse.
-  Zéro logique métier ici.
+import json
 
-Flux d'une requête d'inscription :
-  POST /api/accounts/register/
-    → RegisterView.post()
-      → RegisterSerializer (valide le format)
-        → create_user() dans services/auth.py (logique métier)
-          → Response 201 ou 400
-
-Vues présentes :
-  - RegisterView  : POST /api/accounts/register/
-  - LoginView     : POST /api/accounts/login/
-  - LogoutView    : POST /api/accounts/logout/
-"""
-
+from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.utils.decorators import method_decorator
+from django.views import View
+from django_ratelimit.decorators import ratelimit
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.serializers.auth import LoginSerializer, RegisterSerializer
-from accounts.services.auth import create_user, login_user, logout_user
+from accounts.models import User
+from accounts.serializers.auth import (
+    LoginSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
+    RegisterSerializer,
+)
+from accounts.services.auth import (
+    confirm_email,
+    create_user,
+    login_user,
+    logout_user,
+    request_password_reset,
+    reset_password,
+    send_email_otp,
+    verify_email_otp,
+)
 
 
+def _errors(error: ValidationError) -> dict:
+    """Normalise les ValidationError Django pour les réponses JSON."""
+    if hasattr(error, "message_dict"):
+        return error.message_dict
+    return {"non_field_errors": error.messages}
+
+
+@method_decorator(ratelimit(key="ip", rate="5/m", method="POST", block=True), name="dispatch")
 class RegisterView(APIView):
-    """
-    Endpoint d'inscription — crée un nouveau compte utilisateur.
+    """Endpoint JSON d'inscription."""
 
-    Méthode : POST /api/accounts/register/
-    Auth     : non requise (AllowAny)
-
-    Corps de la requête (JSON) :
-      {
-        "email": "alice@example.com",
-        "password": "Motdepasse1",
-        "display_name": "Alice"
-      }
-
-    Réponses :
-      201 Created     → compte créé avec succès
-      400 Bad Request → données invalides (format ou règles métier)
-
-    Pourquoi AllowAny ?
-      Un utilisateur non connecté doit pouvoir s'inscrire.
-      Par défaut, DRF exige IsAuthenticated (configuré dans base.py).
-      On surcharge ici avec AllowAny pour cette vue publique.
-    """
-
-    # Surcharge la permission globale IsAuthenticated définie dans base.py
     permission_classes = [AllowAny]
 
     def post(self, request):
-        """
-        Traite la requête d'inscription.
-
-        Étape 1 : Le serializer valide le FORMAT (types, longueurs).
-        Étape 2 : Le service valide les RÈGLES MÉTIER (unicité email,
-                  complexité mot de passe) et crée l'utilisateur.
-        Étape 3 : On retourne 201 avec les données publiques de l'utilisateur.
-        """
-        # ── Étape 1 : Validation du format ────────────────────────────────
-        # is_valid() déclenche la validation des champs du serializer.
-        # raise_exception=True retourne automatiquement une 400 si invalide,
-        # sans avoir à écrire if not serializer.is_valid(): return Response(...)
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-
-        # ── Étape 2 : Délégation au service ───────────────────────────────
-        # validated_data est un dict Python propre, prêt à utiliser.
-        # On attrape ValidationError du service pour retourner une 400.
         try:
             user = create_user(
                 email=serializer.validated_data["email"],
                 password=serializer.validated_data["password"],
                 display_name=serializer.validated_data["display_name"],
+                request=request,
             )
-        except ValidationError as e:
-            # e.message_dict contient les erreurs par champ :
-            # {"email": ["Un compte avec cet email existe déjà."]}
-            return Response(
-                {"errors": e.message_dict},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        except ValidationError as exc:
+            return Response({"errors": _errors(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
-        # ── Étape 3 : Réponse de succès ────────────────────────────────────
-        # On ne retourne JAMAIS le mot de passe dans la réponse.
-        # On retourne uniquement les données publiques du nouvel utilisateur.
         return Response(
             {
-                "message": "Compte créé avec succès. Vérifiez votre email pour activer votre compte.",
+                "message": "Compte créé. Vérifiez votre email pour l'activer.",
                 "user": {
                     "id": str(user.id),
                     "email": user.email,
@@ -107,43 +73,23 @@ class RegisterView(APIView):
         )
 
 
+@method_decorator(ratelimit(key="ip", rate="20/m", method="POST", block=True), name="dispatch")
 class LoginView(APIView):
-    """
-    Endpoint de connexion — ouvre une session Django.
-
-    Méthode : POST /api/accounts/login/
-    Auth     : non requise (AllowAny)
-
-    Corps de la requête (JSON) :
-      {
-        "email": "alice@example.com",
-        "password": "Motdepasse1"
-      }
-
-    Réponses :
-      200 OK          → connexion réussie, session ouverte (cookie envoyé)
-      400 Bad Request → identifiants incorrects ou format invalide
-    """
+    """Endpoint JSON de connexion."""
 
     permission_classes = [AllowAny]
 
     def post(self, request):
-        """Authentifie l'utilisateur et ouvre sa session."""
-
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-
         try:
             user = login_user(
                 request=request,
                 email=serializer.validated_data["email"],
                 password=serializer.validated_data["password"],
             )
-        except ValidationError as e:
-            return Response(
-                {"errors": e.message_dict},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        except ValidationError as exc:
+            return Response({"errors": _errors(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response(
             {
@@ -159,134 +105,225 @@ class LoginView(APIView):
 
 
 class LogoutView(APIView):
-    """
-    Endpoint de déconnexion — ferme la session Django.
-
-    Méthode : POST /api/accounts/api/logout/
-    Auth     : requise (IsAuthenticated)
-
-    Réponses :
-      200 OK → session fermée avec succès
-    """
+    """Endpoint JSON de déconnexion."""
 
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        """Ferme la session de l'utilisateur connecté."""
         logout_user(request)
+        return Response({"message": "Déconnexion réussie."}, status=status.HTTP_200_OK)
+
+
+class ConfirmEmailView(APIView):
+    """Valide l'adresse email depuis un lien signé."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request, uidb64, token):
+        try:
+            user = confirm_email(uidb64=uidb64, token=token)
+        except ValidationError as exc:
+            return Response({"errors": _errors(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(
-            {"message": "Déconnexion réussie."},
+            {"message": "Email confirmé.", "user": {"id": str(user.id), "email": user.email}},
             status=status.HTTP_200_OK,
         )
 
 
-# ════════════════════════════════════════════════════════════
-# Vues HTML (rendu de templates Django)
-# ════════════════════════════════════════════════════════════
+@method_decorator(ratelimit(key="ip", rate="5/m", method="POST", block=True), name="dispatch")
+class PasswordResetView(APIView):
+    """Endpoint JSON de demande de réinitialisation."""
 
-from django.views import View
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        request_password_reset(email=serializer.validated_data["email"], request=request)
+        return Response(
+            {"message": "Si cet email existe, un lien de réinitialisation a été envoyé."},
+            status=status.HTTP_200_OK,
+        )
 
 
+class PasswordResetConfirmView(APIView):
+    """Endpoint JSON de confirmation de réinitialisation."""
+
+    permission_classes = [AllowAny]
+
+    def post(self, request, uidb64, token):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            reset_password(uidb64=uidb64, token=token, password=serializer.validated_data["password"])
+        except ValidationError as exc:
+            return Response({"errors": _errors(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"message": "Mot de passe modifié."}, status=status.HTTP_200_OK)
+
+
+class LogoutPageView(View):
+    """Vue HTML de déconnexion."""
+
+    def post(self, request):
+        logout_user(request)
+        return redirect("/accounts/login/")
+
+
+@method_decorator(ratelimit(key="ip", rate="5/m", method="POST", block=True), name="dispatch")
 class RegisterPageView(View):
-    """
-    Vue HTML d'inscription.
-
-    GET  /accounts/register/ → affiche le formulaire vide
-    POST /accounts/register/ → traite le formulaire, redirige si succès
-
-    Pourquoi une View Django classique et pas une APIView DRF ?
-      Les templates Django sont rendus via render() de Django, pas via
-      Response() de DRF. On utilise la classe View de base pour les pages HTML.
-    """
+    """Vue HTML d'inscription."""
 
     def get(self, request):
-        """Affiche le formulaire d'inscription vide."""
-        # Si l'utilisateur est déjà connecté, pas besoin de s'inscrire
         if request.user.is_authenticated:
             return redirect("/chat/")
         return render(request, "accounts/register.html")
 
     def post(self, request):
-        """
-        Traite le formulaire d'inscription soumis.
-        En cas d'erreur, re-affiche le formulaire avec les erreurs et
-        les données saisies (pour ne pas perdre ce que l'utilisateur a tapé).
-        """
-        # Récupère les données du formulaire HTML (POST body)
         email = request.POST.get("email", "")
         password = request.POST.get("password", "")
         display_name = request.POST.get("display_name", "")
-
-        # Validation du format via le serializer
-        serializer = RegisterSerializer(data={
-            "email": email,
-            "password": password,
-            "display_name": display_name,
-        })
-
+        serializer = RegisterSerializer(data={"email": email, "password": password, "display_name": display_name})
         if not serializer.is_valid():
-            # Re-affiche le formulaire avec les erreurs de format
-            return render(request, "accounts/register.html", {
-                "errors": serializer.errors,
-                "form_data": {"email": email, "display_name": display_name},
-            })
-
-        # Délègue la création au service
+            return render(request, "accounts/register.html", {"errors": serializer.errors, "form_data": {"email": email, "display_name": display_name}})
         try:
-            create_user(
+            user = create_user(
                 email=serializer.validated_data["email"],
                 password=serializer.validated_data["password"],
                 display_name=serializer.validated_data["display_name"],
             )
-        except ValidationError as e:
-            return render(request, "accounts/register.html", {
-                "errors": e.message_dict,
-                "form_data": {"email": email, "display_name": display_name},
-            })
+        except ValidationError as exc:
+            errors = _errors(exc)
+            # Si le compte est créé mais l'envoi OTP a échoué, on redirige quand même
+            if "email" in errors and "configuration" in str(errors["email"]).lower():
+                try:
+                    user = User.objects.get(email=serializer.validated_data["email"])
+                    request.session["pending_otp_email"] = user.email
+                    return redirect("/accounts/verify-otp/")
+                except User.DoesNotExist:
+                    pass
+            return render(request, "accounts/register.html", {"errors": errors, "form_data": {"email": email, "display_name": display_name}})
+        request.session["pending_otp_email"] = user.email
+        return redirect("/accounts/verify-otp/")
 
-        # Succès : redirige vers la page de connexion
-        # On ne connecte pas automatiquement car l'email doit être vérifié
-        return redirect("/accounts/login/?registered=1")
 
+class VerifyEmailOtpView(View):
+    """Page dédiée de saisie du code OTP."""
 
-class LoginPageView(View):
-    """
-    Vue HTML de connexion.
-
-    GET  /accounts/login/ → affiche le formulaire de connexion
-    POST /accounts/login/ → authentifie et redirige vers /chat/
-    """
+    def _get_email(self, request):
+        return request.session.get("pending_otp_email")
 
     def get(self, request):
-        """Affiche le formulaire de connexion."""
+        email = self._get_email(request)
+        if not email:
+            return redirect("/accounts/register/")
+        return render(request, "accounts/verify_otp.html", {"otp_email": email})
+
+    def post(self, request):
+        email = self._get_email(request)
+        if not email:
+            return redirect("/accounts/register/")
+        otp = request.POST.get("otp", "").strip()
+        try:
+            user = User.objects.get(email=email)
+            verify_email_otp(user, otp)
+        except User.DoesNotExist:
+            return redirect("/accounts/register/")
+        except ValidationError as exc:
+            return render(request, "accounts/verify_otp.html", {"otp_email": email, "otp_errors": _errors(exc)})
+        del request.session["pending_otp_email"]
+        messages.success(request, "Email confirmé ! Vous pouvez maintenant vous connecter.")
+        return redirect("/accounts/login/")
+
+
+class ResendOtpView(View):
+    """Renvoie un nouvel OTP à l'email en attente."""
+
+    def post(self, request):
+        email = request.session.get("pending_otp_email")
+        if not email:
+            return redirect("/accounts/register/")
+        try:
+            user = User.objects.get(email=email)
+            send_email_otp(user)
+        except User.DoesNotExist:
+            return redirect("/accounts/register/")
+        return render(request, "accounts/verify_otp.html", {"otp_email": email, "otp_resent": True})
+
+
+@method_decorator(ratelimit(key="ip", rate="20/m", method="POST", block=True), name="dispatch")
+class LoginPageView(View):
+    """Vue HTML de connexion."""
+
+    def get(self, request):
         if request.user.is_authenticated:
             return redirect("/chat/")
         return render(request, "accounts/login.html")
 
     def post(self, request):
-        """Traite le formulaire de connexion."""
         email = request.POST.get("email", "")
         password = request.POST.get("password", "")
-
         serializer = LoginSerializer(data={"email": email, "password": password})
-
         if not serializer.is_valid():
-            return render(request, "accounts/login.html", {
-                "errors": serializer.errors,
-                "form_data": {"email": email},
-            })
-
+            return render(request, "accounts/login.html", {"errors": serializer.errors, "form_data": {"email": email}})
         try:
-            login_user(
-                request=request,
-                email=serializer.validated_data["email"],
-                password=serializer.validated_data["password"],
-            )
-        except ValidationError as e:
-            return render(request, "accounts/login.html", {
-                "errors": e.message_dict,
-                "form_data": {"email": email},
-            })
-
-        # Succès : redirige vers la liste des conversations (PRD §2.1)
+            login_user(request=request, email=serializer.validated_data["email"], password=serializer.validated_data["password"])
+        except ValidationError as exc:
+            errors = _errors(exc)
+            # Email non vérifié : renvoyer un OTP et rediriger vers la page de confirmation
+            if "email" in errors and "confirmer" in str(errors["email"]).lower():
+                try:
+                    user = User.objects.get(email=serializer.validated_data["email"])
+                    send_email_otp(user)
+                except User.DoesNotExist:
+                    pass
+                except ValidationError:
+                    pass  # Échec SMTP : on redirige quand même vers la page OTP
+                request.session["pending_otp_email"] = serializer.validated_data["email"]
+                return redirect("/accounts/verify-otp/")
+            return render(request, "accounts/login.html", {"errors": errors, "form_data": {"email": email}})
         return redirect("/chat/")
+
+
+@method_decorator(ratelimit(key="ip", rate="5/m", method="POST", block=True), name="dispatch")
+class PasswordResetPageView(View):
+    """Vue HTML de demande de réinitialisation."""
+
+    def get(self, request):
+        return render(request, "accounts/password_reset.html")
+
+    def post(self, request):
+        email = request.POST.get("email", "")
+        serializer = PasswordResetRequestSerializer(data={"email": email})
+        if serializer.is_valid():
+            request_password_reset(email=serializer.validated_data["email"], request=request)
+        messages.success(request, "Si cet email existe, un lien de réinitialisation a été envoyé.")
+        return redirect("/accounts/login/")
+
+
+class PasswordResetConfirmPageView(View):
+    """Vue HTML et JSON du changement de mot de passe depuis le lien."""
+
+    def get(self, request, uidb64, token):
+        return render(request, "accounts/password_reset_confirm.html", {"uidb64": uidb64, "token": token})
+
+    def post(self, request, uidb64, token):
+        if request.content_type == "application/json":
+            payload = json.loads(request.body.decode("utf-8") or "{}")
+            password = payload.get("password", "")
+        else:
+            password = request.POST.get("password", "")
+        serializer = PasswordResetConfirmSerializer(data={"password": password})
+        if not serializer.is_valid():
+            if request.content_type == "application/json":
+                return JsonResponse({"errors": serializer.errors}, status=400)
+            return render(request, "accounts/password_reset_confirm.html", {"errors": serializer.errors, "uidb64": uidb64, "token": token})
+        try:
+            reset_password(uidb64=uidb64, token=token, password=serializer.validated_data["password"])
+        except ValidationError as exc:
+            if request.content_type == "application/json":
+                return JsonResponse({"errors": _errors(exc)}, status=400)
+            return render(request, "accounts/password_reset_confirm.html", {"errors": _errors(exc), "uidb64": uidb64, "token": token})
+        if request.content_type == "application/json":
+            return JsonResponse({"message": "Mot de passe modifié."})
+        messages.success(request, "Mot de passe modifié. Vous pouvez vous connecter.")
+        return redirect("/accounts/login/")

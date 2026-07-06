@@ -1,1 +1,80 @@
-<!-- Blocked users list -->
+{% extends "base.html" %}
+
+{% block title %}Utilisateurs bloqués{% endblock %}
+
+{% block main_class %}container mx-auto p-4 max-w-4xl{% endblock %}
+
+{% block content %}
+<div class="card bg-surface/95 backdrop-blur-md shadow-2xl shadow-danger/10 border border-danger/30 animate-fade-in-up">
+  <div class="card-body">
+    <h2 class="card-title text-2xl text-danger mb-6">Utilisateurs bloqués</h2>
+
+    <!-- Liste des utilisateurs bloqués -->
+    <div class="space-y-3">
+      {% for blocked_user in blocked_users %}
+        <div class="flex items-center justify-between p-3 bg-surface-alt/50 rounded-xl border border-border/30 hover:bg-surface-alt/80 hover:shadow-md hover:shadow-danger/5 transition-all duration-200 group">
+          <div class="flex items-center space-x-3">
+            <div class="avatar">
+              <div class="w-10 h-10 rounded-full border-2 border-border flex items-center justify-center relative group-hover:border-danger transition-colors duration-200">
+                {% if blocked_user.blocked.avatar %}
+                  <img src="{{ blocked_user.blocked.avatar.url }}" alt="{{ blocked_user.blocked.display_name }}" class="w-full h-full object-cover rounded-full">
+                {% else %}
+                  <span class="text-sm text-text-secondary font-nunito">{{ blocked_user.blocked.display_name|first|upper }}</span>
+                {% endif %}
+                <!-- Indicateur bloqué -->
+                <div class="absolute -bottom-1 -right-1 w-3 h-3 bg-danger rounded-full border-2 border-surface"></div>
+              </div>
+            </div>
+            <div>
+              <p class="font-medium text-text">{{ blocked_user.blocked.display_name }}</p>
+              <p class="text-xs text-text-secondary">{{ blocked_user.blocked.email }}</p>
+            </div>
+          </div>
+          <form method="post" action="{% url 'moderation:unblock' blocked_user.blocked.id %}" onsubmit="return confirm('Débloquer cet utilisateur ?')">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-ghost btn-sm text-primary hover:bg-primary/10 rounded-lg hover:shadow-md hover:shadow-primary/10 transition-all duration-200">
+              Débloquer
+            </button>
+          </form>
+        </div>
+      {% empty %}
+        <div class="text-center text-text-secondary py-8">
+          <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-success to-success/80 flex items-center justify-center shadow-lg shadow-success/30">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <p>Aucun utilisateur bloqué</p>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="mt-6 pt-6 border-t border-border/30">
+      <a href="{% url 'accounts:settings' %}" class="btn btn-ghost text-text hover:bg-surface-alt/80 rounded-xl px-6 hover:shadow-md hover:shadow-primary/10 transition-all duration-200">
+        Retour aux paramètres
+      </a>
+    </div>
+  </div>
+</div>
+
+<style>
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.5s ease-out forwards;
+}
+
+.font-nunito {
+  font-family: 'Nunito', sans-serif;
+}
+</style>
+{% endblock %}

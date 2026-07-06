@@ -36,6 +36,7 @@ staticfiles/
 # Environment
 .env
 .env.local
+.env.*.local
 
 # IDE
 .idea/

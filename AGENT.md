@@ -290,7 +290,8 @@ La liste complète est dans `PRD.md` section 3.
 3. Lire SCHEMA.md (base de données)
 4. Lire docs/CHARTE.md (design)
 5. Identifier la feature en cours de développement
-6. Exécuter le workflow autonome section 7 de bout en bout
+6. Lire aussi les dockers files dans docker/ pour comprendre la configuration docker : C'est toujours utilisé celà au lieu du Venv 
+7. Exécuter le workflow autonome section 7 de bout en bout
 ```
 
 *Ne jamais commencer à coder sans avoir lu ces 4 fichiers.*

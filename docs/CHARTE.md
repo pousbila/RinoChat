@@ -3,9 +3,12 @@
 ## 1. Règle absolue
 
 > **Jamais de couleur ou de police en dur dans les templates ou les fichiers CSS des apps.**
-> Toujours utiliser les variables CSS définies dans `static/css/base.css`.
+> Toujours utiliser les variables CSS définies dans `static/css/base.css` ou les classes Tailwind CSS configurées.
 
-Les templates injectent uniquement des classes sémantiques (`.btn`, `.bubble`, `.card`, etc.). La valeur concrète (couleur, taille, police) est portée exclusivement par les variables CSS de `base.css`.
+Les templates injectent uniquement des classes utilitaires Tailwind CSS ou des classes Daisy UI. La valeur concrète (couleur, taille, police) est portée par :
+- Les variables CSS de `base.css` (pour les couleurs personnalisées)
+- La configuration Tailwind CSS dans `base.html` (qui fait le pont avec les variables CSS)
+- Les thèmes Daisy UI configurés avec les couleurs de la charte graphique
 
 ---
 
@@ -108,7 +111,64 @@ Tout élément utilise `font-family: var(--font-family)` — jamais une valeur l
 
 ---
 
-## 4. Classes CSS disponibles
+## 4. Framework CSS
+
+### 4.1 Tailwind CSS + Daisy UI
+
+RinoChat utilise **Tailwind CSS** avec **Daisy UI** comme framework CSS principal.
+
+- **Tailwind CSS** : Framework utility-first pour le styling rapide
+- **Daisy UI** : Bibliothèque de composants au-dessus de Tailwind (boutons, formulaires, cartes, etc.)
+- **Configuration** : Les couleurs personnalisées de RinoChat sont mappées dans la configuration Tailwind dans `base.html`
+
+### 4.2 Utilisation dans les templates
+
+Dans les templates Django, utiliser les classes Tailwind et Daisy UI :
+
+```html
+{# Exemple : carte avec formulaire #}
+<div class="card bg-surface shadow-xl">
+  <div class="card-body">
+    <h2 class="card-title text-primary">Titre</h2>
+    <form class="space-y-4">
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text text-text">Label</span>
+        </label>
+        <input class="input input-bordered bg-surface-alt border-border text-text" type="text">
+      </div>
+      <button class="btn btn-primary bg-primary hover:bg-primary-dark">Bouton</button>
+    </form>
+  </div>
+</div>
+```
+
+### 4.3 Classes Tailwind personnalisées
+
+Les classes suivantes sont configurées pour utiliser les variables CSS :
+
+- `bg-bg` : Fond général
+- `bg-surface` : Surface principale (cartes, panneaux)
+- `bg-surface-alt` : Surface secondaire (inputs, sidebar)
+- `text-primary` / `text-primary-dark` / `text-primary-light` : Couleurs d'accent
+- `text-text` / `text-text-secondary` : Texte principal et secondaire
+- `border-border` : Bordures
+- `text-danger` / `text-warning` / `text-info` / `text-success` : États
+
+### 4.4 Composants Daisy UI
+
+Utiliser les composants Daisy UI avec les classes personnalisées :
+
+- `card` : Cartes conteneur
+- `btn` : Boutons (ajouter `btn-primary`, `btn-danger`, etc.)
+- `input` : Champs de formulaire (ajouter `input-bordered`)
+- `form-control` + `label` : Groupes de formulaire
+- `alert` : Messages d'alerte (ajouter `alert-error`, `alert-success`, etc.)
+- `link` : Liens (ajouter `link-primary`)
+
+---
+
+## 5. Classes CSS disponibles (legacy)
 
 Ces classes sont définies dans `static/css/base.css` et utilisables directement dans les templates.
 

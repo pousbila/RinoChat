@@ -19,33 +19,84 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Mulish:wght@400;500;600&family=Nunito:wght@400;500;600&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet">
 
+  {# Tailwind CSS + Daisy UI via CDN avec configuration personnalisée #}
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            bg: 'var(--color-bg)',
+            surface: 'var(--color-surface)',
+            'surface-alt': 'var(--color-surface-alt)',
+            primary: {
+              DEFAULT: 'var(--color-primary)',
+              dark: 'var(--color-primary-dark)',
+              light: 'var(--color-primary-light)',
+            },
+            bubble: {
+              out: 'var(--color-bubble-out)',
+              'out-text': 'var(--color-bubble-out-text)',
+              in: 'var(--color-bubble-in)',
+              'in-text': 'var(--color-bubble-in-text)',
+            },
+            text: {
+              DEFAULT: 'var(--color-text)',
+              secondary: 'var(--color-text-secondary)',
+            },
+            border: 'var(--color-border)',
+            danger: 'var(--color-danger)',
+            warning: 'var(--color-warning)',
+            info: 'var(--color-info)',
+            success: 'var(--color-success)',
+            overlay: 'var(--color-overlay)',
+          },
+          fontFamily: {
+            sans: ['var(--font-family)', 'sans-serif'],
+          },
+          borderRadius: {
+            sm: 'var(--radius-sm)',
+            md: 'var(--radius-md)',
+            lg: 'var(--radius-lg)',
+            full: 'var(--radius-full)',
+          },
+        },
+      },
+      daisyui: {
+        themes: false, // Désactiver les thèmes par défaut de DaisyUI
+      },
+    }
+  </script>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" type="text/css" />
+
   {# base.css DOIT être chargé en premier : contient toutes les variables CSS #}
   {# RÈGLE ABSOLUE : jamais de couleur ou police en dur dans les templates #}
   {% load static %}
   <link rel="stylesheet" href="{% static 'css/base.css' %}">
-  <link rel="stylesheet" href="{% static 'css/components.css' %}">
 
   {# Bloc CSS supplémentaire pour les pages spécifiques #}
   {% block extra_css %}{% endblock %}
 </head>
 
-<body>
+<body class="bg-bg">
 
   {# ── Barre de navigation ─────────────────────────────────────────── #}
-  {% include "partials/navbar.html" %}
+  {% block navbar %}
+    {% include "partials/navbar.html" %}
+  {% endblock %}
 
   {# ── Messages flash Django (succès, erreur, avertissement) ──────── #}
-  {# Affichés automatiquement sur toutes les pages grâce à ce include #}
   {% include "partials/flash_messages.html" %}
 
   {# ── Contenu principal de la page ───────────────────────────────── #}
-  {# Chaque template enfant remplit ce bloc avec son propre contenu #}
-  <main>
+  <main class="{% block main_class %}{% endblock %}">
     {% block content %}{% endblock %}
   </main>
 
   {# ── Pied de page ────────────────────────────────────────────────── #}
-  {% include "partials/footer.html" %}
+  {% block footer %}
+    {% include "partials/footer.html" %}
+  {% endblock %}
 
   {# Bloc JS supplémentaire pour les pages spécifiques (WebSocket, etc.) #}
   {% block extra_js %}{% endblock %}

@@ -33,3 +33,6 @@ CHANNEL_LAYERS = {
 # Évite de lancer un worker séparé pour tester les tâches.
 CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True  # Propage les exceptions des tâches dans les tests
+
+# Le rate limiting est testé par configuration, pas pendant les tests fonctionnels.
+RATELIMIT_ENABLE = False

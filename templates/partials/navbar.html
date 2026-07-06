@@ -1,1 +1,21 @@
-<!-- Navbar partial -->
+{# Barre de navigation RinoChat #}
+<nav class="navbar bg-surface border-b border-border">
+  <div class="navbar-start">
+    <a class="btn btn-ghost text-primary font-bold text-xl" href="/">RinoChat</a>
+  </div>
+
+  {% if request.user.is_authenticated %}
+    <div class="navbar-end">
+      <span class="mr-4 text-text">{{ request.user.display_name }}</span>
+      <form method="post" action="{% url 'accounts:logout' %}" style="display:inline">
+        {% csrf_token %}
+        <button class="btn btn-ghost text-text hover:bg-surface-alt" type="submit">Déconnexion</button>
+      </form>
+    </div>
+  {% else %}
+    <div class="navbar-end">
+      <a class="btn btn-ghost text-text hover:bg-surface-alt mr-2" href="{% url 'accounts:login' %}">Connexion</a>
+      <a class="btn btn-primary bg-primary hover:bg-primary-dark text-white border-none" href="{% url 'accounts:register' %}">S'inscrire</a>
+    </div>
+  {% endif %}
+</nav>

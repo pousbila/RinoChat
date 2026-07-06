@@ -1,1 +1,200 @@
-<!-- Conversation list -->
+{% extends "base.html" %}
+
+{% block title %}Conversations{% endblock %}
+
+{% block main_class %}min-h-screen{% endblock %}
+
+{% block content %}
+<div class="flex h-screen">
+  <!-- Sidebar - Liste des conversations avec glassmorphism -->
+  <div class="w-80 bg-surface/95 backdrop-blur-sm border-r border-border/30 flex flex-col">
+    <!-- Header sidebar avec effet glass -->
+    <div class="p-4 border-b border-border/20 bg-surface/50 backdrop-blur-md">
+      <div class="flex items-center justify-between">
+        <h1 class="text-xl font-bold bg-gradient-to-r from-primary to-primary-dark bg-clip-text text-transparent">RinoChat</h1>
+        <button class="btn btn-ghost btn-circle btn-sm hover:bg-surface-alt/80 transition-colors duration-200">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-text-secondary hover:text-primary transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+          </svg>
+        </button>
+      </div>
+      <!-- Barre de recherche avec effet focus -->
+      <div class="mt-3 relative">
+        <input type="text" placeholder="Rechercher une conversation..." class="input input-bordered w-full bg-surface-alt/50 border-border/70 text-text text-sm rounded-full focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 pl-10">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-text-secondary absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+      </div>
+    </div>
+
+    <!-- Liste des conversations avec hover animé -->
+    <div class="flex-1 overflow-y-auto p-2 space-y-1">
+      {% for conversation in conversations %}
+        <a href="{% url 'chat:conversation_detail' conversation.id %}" class="block p-3 rounded-xl hover:bg-surface-alt/80 hover:shadow-md hover:shadow-primary/5 transition-all duration-200 group {% if conversation.id == active_conversation_id %}bg-surface-alt/80 shadow-md shadow-primary/5{% endif %}">
+          <div class="flex items-center space-x-3">
+            <div class="avatar">
+              <div class="w-12 h-12 rounded-full border-2 border-border group-hover:border-primary transition-colors duration-200 relative">
+                {% if conversation.type == 'group' %}
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                  </svg>
+                {% else %}
+                  <span class="text-lg text-text-secondary font-nunito">{{ conversation.other_user.display_name|first|upper }}</span>
+                {% endif %}
+                <!-- Indicateur de présence -->
+                {% if conversation.is_online %}
+                  <div class="absolute -bottom-1 -right-1 w-4 h-4 bg-success rounded-full border-2 border-surface animate-pulse-glow"></div>
+                {% endif %}
+              </div>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex justify-between items-center">
+                <h3 class="font-semibold text-text truncate">{{ conversation.display_name }}</h3>
+                <span class="text-xs text-text-secondary">{{ conversation.last_message_at|timesince }}</span>
+              </div>
+              <p class="text-sm text-text-secondary truncate">{{ conversation.last_message_preview|default:"Aucun message" }}</p>
+            </div>
+            {% if conversation.unread_count > 0 %}
+              <div class="badge badge-primary bg-gradient-to-r from-primary to-primary-dark text-white border-none shadow-md shadow-primary/20">{{ conversation.unread_count }}</div>
+            {% endif %}
+          </div>
+        </a>
+      {% empty %}
+        <div class="text-center text-text-secondary py-8">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mx-auto mb-4 opacity-30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+          </svg>
+          <p class="text-sm">Aucune conversation pour le moment</p>
+          <p class="text-xs mt-1">Commencez une nouvelle conversation !</p>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Zone principale de chat avec fond dégradé -->
+  <div class="flex-1 flex flex-col bg-gradient-to-b from-bg via-bg to-surface-alt/30">
+    {% if active_conversation %}
+      <!-- Header conversation avec glassmorphism -->
+      <div class="p-4 border-b border-border/20 bg-surface/50 backdrop-blur-md">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-3">
+            <div class="avatar">
+              <div class="w-10 h-10 rounded-full border-2 border-border flex items-center justify-center">
+                {% if active_conversation.type == 'group' %}
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                  </svg>
+                {% else %}
+                  <span class="text-sm text-text-secondary font-nunito">{{ active_conversation.other_user.display_name|first|upper }}</span>
+                {% endif %}
+              </div>
+            </div>
+            <div>
+              <h2 class="font-semibold text-text">{{ active_conversation.display_name }}</h2>
+              <p class="text-xs text-primary">En ligne</p>
+            </div>
+          </div>
+          <div class="flex space-x-2">
+            <button class="btn btn-ghost btn-circle btn-sm hover:bg-surface-alt/80 transition-colors duration-200">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-text-secondary hover:text-primary transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+            </button>
+            <button class="btn btn-ghost btn-circle btn-sm hover:bg-surface-alt/80 transition-colors duration-200">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-text-secondary hover:text-primary transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Zone de messages avec animation d'apparition -->
+      <div class="flex-1 overflow-y-auto p-6">
+        <div id="messages-container" class="space-y-4">
+          {% for message in messages %}
+            <div class="flex {% if message.sender == request.user %}justify-end{% else %}justify-start{% endif %} {% if forloop.first %}animate-fade-in-up{% endif %}" style="{% if forloop.first %}animation-delay: 0.1s{% endif %}">
+              <div class="max-w-xs lg:max-w-md">
+                <div class="p-3 rounded-2xl {% if message.sender == request.user %}rounded-tr-sm bg-gradient-to-br from-bubble-out to-bubble-out/90 text-bubble-out-text shadow-md shadow-primary/10{% else %}rounded-tl-sm bg-surface border border-border/30 text-text shadow-sm{% endif %}">
+                  <p>{{ message.content }}</p>
+                </div>
+                <p class="text-xs text-text-secondary mt-1 {% if message.sender == request.user %}text-right{% endif %}">{{ message.created_at|timesince }}</p>
+              </div>
+            </div>
+          {% empty %}
+            <div class="text-center text-text-secondary py-8">
+              <p>Aucun message. Commencez la conversation !</p>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Zone de saisie comme une île flottante -->
+      <div class="p-4 bg-surface/90 backdrop-blur-md border-t border-border/20">
+        <form method="post" action="{% url 'chat:send_message' active_conversation.id %}" class="flex space-x-3">
+          {% csrf_token %}
+          <div class="flex-1 relative">
+            <input type="text" name="content" placeholder="Écrivez un message..." class="input input-bordered flex-1 bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-full pl-4 pr-12" required autocomplete="off">
+            <button class="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary hover:text-primary transition-colors">
+              😊
+            </button>
+          </div>
+          <button type="submit" class="btn btn-primary bg-gradient-to-r from-primary to-primary-dark text-white border-none shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-105 active:scale-95 transition-all duration-200 btn-circle">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+            </svg>
+          </button>
+        </form>
+      </div>
+    {% else %}
+      <!-- Vide state avec design -->
+      <div class="flex-1 flex items-center justify-center">
+        <div class="text-center text-text-secondary">
+          <div class="w-24 h-24 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center shadow-lg shadow-primary/30 animate-pulse-glow">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+          </div>
+          <h2 class="text-2xl font-semibold mb-2 bg-gradient-to-r from-primary to-primary-dark bg-clip-text text-transparent">Bienvenue sur RinoChat</h2>
+          <p class="text-sm">Sélectionnez une conversation pour commencer à discuter</p>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<style>
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(14, 124, 140, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 12px rgba(14, 124, 140, 0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.5s ease-out forwards;
+  opacity: 0;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s infinite;
+}
+
+.font-nunito {
+  font-family: 'Nunito', sans-serif;
+}
+</style>
+{% endblock %}

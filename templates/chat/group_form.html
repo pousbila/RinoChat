@@ -1,1 +1,98 @@
-<!-- Group create/edit form -->
+{% extends "base.html" %}
+
+{% block title %}{% if form.instance.pk %}Modifier le groupe{% else %}Créer un groupe{% endif %}{% endblock %}
+
+{% block main_class %}container mx-auto p-4 max-w-2xl{% endblock %}
+
+{% block content %}
+<div class="card bg-surface/95 backdrop-blur-md shadow-2xl shadow-primary/10 border border-border/30 animate-fade-in-up">
+  <div class="card-body">
+    <h2 class="card-title text-2xl bg-gradient-to-r from-primary to-primary-dark bg-clip-text text-transparent mb-6">
+      {% if form.instance.pk %}Modifier le groupe{% else %}Créer un groupe{% endif %}
+    </h2>
+
+    <form method="post" action="" class="space-y-6">
+      {% csrf_token %}
+
+      <div class="form-control">
+        <label class="label" for="name">
+          <span class="label-text text-text font-medium">Nom du groupe</span>
+        </label>
+        <input
+          class="input input-bordered w-full bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-xl"
+          type="text"
+          id="name"
+          name="name"
+          value="{{ form.name.value|default:'' }}"
+          minlength="2"
+          maxlength="50"
+          required
+        >
+        {% if form.name.errors %}
+          <label class="label">
+            <span class="label-text-alt text-danger">{{ form.name.errors|first }}</span>
+          </label>
+        {% endif %}
+      </div>
+
+      <div class="form-control">
+        <label class="label" for="description">
+          <span class="label-text text-text font-medium">Description</span>
+        </label>
+        <textarea
+          class="textarea textarea-bordered w-full bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-xl h-24"
+          id="description"
+          name="description"
+          maxlength="200"
+          placeholder="Description du groupe..."
+        >{{ form.description.value|default:'' }}</textarea>
+        <label class="label">
+          <span class="label-text-alt text-text-secondary">Max 200 caractères</span>
+        </label>
+      </div>
+
+      <div class="form-control">
+        <label class="label" for="avatar">
+          <span class="label-text text-text font-medium">Avatar du groupe</span>
+        </label>
+        <input
+          class="file-input file-input-bordered w-full bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-xl"
+          type="file"
+          id="avatar"
+          name="avatar"
+          accept="image/*"
+        >
+        <label class="label">
+          <span class="label-text-alt text-text-secondary">JPG, PNG ou GIF. Max 5 Mo.</span>
+        </label>
+      </div>
+
+      <div class="flex justify-end space-x-4 pt-4 border-t border-border/30">
+        <a href="{% url 'chat:conversation_list' %}" class="btn btn-ghost text-text hover:bg-surface-alt/80 rounded-xl px-6 hover:shadow-md hover:shadow-primary/10 transition-all duration-200">
+          Annuler
+        </a>
+        <button type="submit" class="btn btn-primary bg-gradient-to-r from-primary to-primary-dark text-white border-none rounded-xl px-8 shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-105 active:scale-95 transition-all duration-200">
+          {% if form.instance.pk %}Enregistrer{% else %}Créer{% endif %}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<style>
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.5s ease-out forwards;
+}
+</style>
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}Confirmer votre email{% endblock %}
+
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block main_class %}min-h-screen flex items-center justify-center p-4{% endblock %}
+
+{% block content %}
+<div class="w-full max-w-sm">
+  <div class="text-center mb-8">
+    <div class="w-20 h-20 mx-auto mb-4 rounded-2xl flex items-center justify-center shadow-lg" style="background:var(--color-primary-light)">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" style="color:var(--color-primary)" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+      </svg>
+    </div>
+    <h1 class="text-2xl font-bold" style="color:var(--color-text)">Confirmez votre email</h1>
+    <p class="mt-2 text-sm" style="color:var(--color-text-secondary)">
+      Un code à 6 chiffres a été envoyé à<br>
+      <span class="font-semibold" style="color:var(--color-primary)">{{ otp_email }}</span>
+    </p>
+  </div>
+
+  {% if otp_resent %}
+  <div class="rounded-xl p-3 mb-4 text-sm text-center" style="background:var(--color-primary-light);color:var(--color-primary)">
+    Nouveau code envoyé !
+  </div>
+  {% endif %}
+
+  {% if otp_errors.otp %}
+  <div class="rounded-xl p-3 mb-4 text-sm text-center" style="background:#FEE2E2;color:var(--color-danger)">
+    {{ otp_errors.otp|first }}
+  </div>
+  {% endif %}
+
+  <div class="rounded-3xl p-6 shadow-2xl border" style="background:var(--color-surface);border-color:var(--color-border)">
+    <form method="post" action="{% url 'accounts:verify-otp' %}" class="space-y-4">
+      {% csrf_token %}
+      <div>
+        <label class="block text-sm font-medium mb-2" style="color:var(--color-text)">Code de vérification</label>
+        <input
+          type="text"
+          name="otp"
+          maxlength="6"
+          minlength="6"
+          pattern="[0-9]{6}"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          placeholder="000000"
+          autofocus
+          required
+          class="input input-bordered w-full text-center text-3xl tracking-widest font-bold rounded-xl"
+          style="background:var(--color-surface-alt);border-color:var(--color-border);color:var(--color-text)"
+        >
+      </div>
+      <button type="submit" class="btn w-full rounded-full text-white border-none font-medium h-12 text-base" style="background:var(--color-primary)">
+        Confirmer
+      </button>
+    </form>
+
+    <form method="post" action="{% url 'accounts:resend-otp' %}" class="mt-3">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-ghost w-full rounded-full text-sm" style="color:var(--color-text-secondary)">
+        Renvoyer le code
+      </button>
+    </form>
+  </div>
+
+  <p class="text-center text-sm mt-6" style="color:var(--color-text-secondary)">
+    Mauvaise adresse ?
+    <a href="{% url 'accounts:register' %}" style="color:var(--color-primary)">Recommencer l'inscription</a>
+  </p>
+</div>
+{% endblock %}

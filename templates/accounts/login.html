@@ -2,33 +2,56 @@
 
 {% block title %}Connexion{% endblock %}
 
-{% block extra_css %}
-{% load static %}
-<link rel="stylesheet" href="{% static 'css/settings.css' %}">
-{% endblock %}
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block main_class %}min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-bg via-bg to-surface-alt/30{% endblock %}
 
 {% block content %}
-{#
-  Page de connexion RinoChat.
-  Mêmes règles que register.html : variables CSS uniquement, jamais de valeur en dur.
-#}
-
-<div class="auth-page">
-  <div class="card auth-card">
-
-    <div class="auth-header">
-      <h1 class="auth-title">Se connecter</h1>
-      <p class="auth-subtitle">Content de vous revoir !</p>
+<div class="w-full max-w-sm animate-fade-in-up">
+  <!-- Logo animé avec signature distinctive -->
+  <div class="text-center mb-8">
+    <div class="w-20 h-20 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center shadow-lg shadow-primary/30 animate-pulse-glow">
+      <span class="text-3xl text-white font-bold font-nunito">R</span>
     </div>
+    <h1 class="text-2xl font-bold bg-gradient-to-r from-primary to-primary-dark bg-clip-text text-transparent">
+      Bienvenue sur RinoChat
+    </h1>
+    <p class="text-text-secondary mt-2">Connectez-vous pour continuer</p>
+  </div>
 
-    <form class="auth-form" method="post" action="{% url 'accounts:login' %}">
+  {% if messages %}
+    <div class="space-y-3 mb-6">
+      {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} rounded-2xl shadow-lg border border-opacity-20 backdrop-blur-sm animate-slide-in-right" role="alert">
+          <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
+            {% if message.tags == 'error' %}
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            {% elif message.tags == 'success' %}
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            {% elif message.tags == 'warning' %}
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            {% else %}
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            {% endif %}
+          </svg>
+          <span>{{ message }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <!-- Carte avec glassmorphism -->
+  <div class="bg-surface/95 backdrop-blur-md rounded-3xl p-6 shadow-2xl shadow-primary/10 border border-border/30">
+    <form method="post" action="{% url 'accounts:login' %}" class="space-y-5">
       {% csrf_token %}
 
-      {# ── Champ email ────────────────────────────────────────────── #}
-      <div class="field-group">
-        <label class="field-label" for="email">Adresse email</label>
+      <div class="form-control">
+        <label class="label" for="email">
+          <span class="label-text text-text font-medium">Email</span>
+        </label>
         <input
-          class="field {% if errors.email %}field--error{% endif %}"
+          class="input input-bordered w-full bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-xl {% if errors.email %}input-error{% endif %}"
           type="email"
           id="email"
           name="email"
@@ -38,48 +61,107 @@
           autocomplete="email"
         >
         {% if errors.email %}
-          <span class="field-error">{{ errors.email|first }}</span>
+          <label class="label">
+            <span class="label-text-alt text-danger">{{ errors.email|first }}</span>
+          </label>
         {% endif %}
       </div>
 
-      {# ── Champ password ─────────────────────────────────────────── #}
-      <div class="field-group">
-        <label class="field-label" for="password">Mot de passe</label>
+      <div class="form-control">
+        <label class="label" for="password">
+          <span class="label-text text-text font-medium">Mot de passe</span>
+        </label>
         <input
-          class="field {% if errors.password %}field--error{% endif %}"
+          class="input input-bordered w-full bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-xl {% if errors.password %}input-error{% endif %}"
           type="password"
           id="password"
           name="password"
-          placeholder="Votre mot de passe"
+          placeholder="••••••••"
           required
           autocomplete="current-password"
         >
         {% if errors.password %}
-          <span class="field-error">{{ errors.password|first }}</span>
+          <label class="label">
+            <span class="label-text-alt text-danger">{{ errors.password|first }}</span>
+          </label>
         {% endif %}
       </div>
 
-      {# ── Erreurs globales (identifiants incorrects) ──────────────── #}
       {% if errors.non_field_errors %}
-        <div class="alert alert--error">
-          {{ errors.non_field_errors|first }}
+        <div class="alert alert-error rounded-2xl shadow-lg shadow-danger/20 backdrop-blur-sm">
+          <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>{{ errors.non_field_errors|first }}</span>
         </div>
       {% endif %}
 
-      <button class="btn btn--full" type="submit">
+      <button class="btn btn-primary w-full bg-gradient-to-r from-primary to-primary-dark text-white border-none rounded-full h-12 text-lg font-medium shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-105 active:scale-95 transition-all duration-200" type="submit">
         Se connecter
       </button>
-
     </form>
+  </div>
 
-    <div class="auth-footer">
-      <p>
-        Pas encore de compte ?
-        <a class="link" href="{% url 'accounts:register' %}">S'inscrire</a>
-      </p>
-    </div>
+  <!-- Divider stylisé -->
+  <div class="divider text-text-secondary text-sm my-6">ou</div>
 
+  <!-- Lien inscription avec effet -->
+  <div class="text-center">
+    <p class="text-text-secondary mb-3">
+      Pas encore de compte ?
+    </p>
+    <button onclick="window.location.href='{% url 'accounts:register' %}'" class="btn btn-ghost text-primary hover:bg-surface-alt/80 rounded-full px-8 py-3 font-medium hover:shadow-md hover:shadow-primary/10 transition-all duration-200">
+      Créer un compte
+    </button>
   </div>
 </div>
 
+<style>
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(14, 124, 140, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 12px rgba(14, 124, 140, 0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.6s ease-out forwards;
+}
+
+.animate-slide-in-right {
+  animation: slide-in-right 0.4s ease-out forwards;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s infinite;
+}
+
+.font-nunito {
+  font-family: 'Nunito', sans-serif;
+}
+</style>
 {% endblock %}

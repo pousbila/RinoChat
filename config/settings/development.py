@@ -24,7 +24,7 @@ DEBUG = True
 # mais on la redéfinit explicitement ici pour la clarté.
 ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
-# Les emails sont écrits dans la console au lieu d'être envoyés via SMTP.
-# Pratique pour tester les flows d'inscription et reset de mot de passe
-# sans configurer de serveur mail.
-EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+# En développement, utilise le backend fichier pour écrire les emails dans media/emails/emails.log
+# Cela permet de lire facilement les codes OTP sans configurer SMTP
+EMAIL_BACKEND = "django.core.mail.backends.filebased.EmailBackend"
+EMAIL_FILE_PATH = BASE_DIR / "media" / "emails"

@@ -178,6 +178,12 @@ LOGIN_URL = "/accounts/login/"
 LOGIN_REDIRECT_URL = "/chat/"             # Après connexion → liste des conversations
 LOGOUT_REDIRECT_URL = "/accounts/login/"  # Après déconnexion → page de login
 
+# Sessions persistantes : 30 jours d'inactivite maximum (PRD AUTH-02).
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 30
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+PASSWORD_RESET_TIMEOUT = 60 * 60
+
 # ─────────────────────────────────────────────
 # Internationalisation
 # ─────────────────────────────────────────────
@@ -214,9 +220,12 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Backend par défaut : console (affiche les emails dans le terminal en dev).
 # Surchargé dans development.py (console) et production.py (smtp).
+# Note : sous Daphne/Docker, console.EmailBackend écrit sur sys.stdout
+# qui n'est pas capturé par Docker logs. Utiliser locmem ou filebased en dev.
 EMAIL_BACKEND = os.getenv(
     "EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"
 )
+EMAIL_FILE_PATH = os.getenv("EMAIL_FILE_PATH", str(BASE_DIR / "media" / "emails"))
 EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.brevo.com")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", 587))
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")

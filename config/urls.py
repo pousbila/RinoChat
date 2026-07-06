@@ -4,13 +4,20 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
+from django.views.generic import RedirectView
+
+from chat.views.home import chat_home
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    # Routes HTML (templates Django) — accessibles via le navigateur
+    # Page d'accueil : redirige vers le login si non connecté
+    path("", RedirectView.as_view(url="/accounts/login/", permanent=False)),
+    # Page d'accueil du chat (après connexion)
+    path("chat/", chat_home, name="chat-home"),
+    # Toutes les routes accounts (HTML + API) dans un seul include
+    # HTML : /accounts/register/, /accounts/login/
+    # API  : /accounts/api/register/, /accounts/api/login/, /accounts/api/logout/
     path("accounts/", include("accounts.urls")),
-    # Routes API REST (JSON) — accessibles via fetch() ou clients externes
-    path("api/accounts/", include("accounts.urls")),
     path("api/chat/", include("chat.urls")),
     path("api/statuses/", include("statuses.urls")),
     path("api/communities/", include("communities.urls")),

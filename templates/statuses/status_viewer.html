@@ -1,1 +1,121 @@
-<!-- Full-screen status viewer -->
+{% extends "base.html" %}
+
+{% block title %}Statut{% endblock %}
+
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block main_class %}fixed inset-0 bg-gradient-to-br from-black via-gray-900 to-black z-50{% endblock %}
+
+{% block content %}
+<div class="h-full flex flex-col animate-fade-in">
+  <!-- Header avec glassmorphism -->
+  <div class="p-4 flex justify-between items-center bg-black/30 backdrop-blur-md">
+    <a href="{% url 'chat:conversation_list' %}" class="btn btn-ghost text-white hover:bg-white/10 hover:shadow-lg hover:shadow-white/10 transition-all duration-200">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+      </svg>
+    </a>
+    <div class="flex items-center space-x-3">
+      <div class="avatar">
+        <div class="w-10 h-10 rounded-full border-2 border-white/30 flex items-center justify-center relative">
+          {% if status.user.avatar %}
+            <img src="{{ status.user.avatar.url }}" alt="{{ status.user.display_name }}" class="w-full h-full object-cover rounded-full">
+          {% else %}
+            <span class="text-sm text-white font-nunito">{{ status.user.display_name|first|upper }}</span>
+          {% endif %}
+          <!-- Indicateur de présence -->
+          <div class="absolute -bottom-1 -right-1 w-3 h-3 bg-success rounded-full border-2 border-black animate-pulse-glow"></div>
+        </div>
+      </div>
+      <div>
+        <p class="text-white font-medium">{{ status.user.display_name }}</p>
+        <p class="text-white/70 text-xs">{{ status.created_at|timesince }}</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenu du statut -->
+  <div class="flex-1 flex items-center justify-center p-4">
+    {% if status.type == 'image' %}
+      <img src="{{ status.image.url }}" alt="Statut" class="max-h-full max-w-full object-contain rounded-2xl shadow-2xl shadow-black/50">
+    {% elif status.type == 'text' %}
+      <div class="text-white text-2xl text-center max-w-2xl p-8 rounded-2xl shadow-2xl shadow-black/50" style="background: linear-gradient(135deg, {{ status.background_color|default:'#0E7C8C' }}, {{ status.background_color|default:'#0E7C8C' }}dd);">
+        {{ status.content }}
+      </div>
+    {% elif status.type == 'video' %}
+      <video src="{{ status.video.url }}" controls class="max-h-full max-w-full rounded-2xl shadow-2xl shadow-black/50"></video>
+    {% endif %}
+  </div>
+
+  <!-- Footer - Navigation et progression -->
+  <div class="p-4 bg-black/30 backdrop-blur-md">
+    <div class="flex justify-center items-center space-x-4 mb-4">
+      {% if previous_status %}
+        <a href="{% url 'statuses:view' previous_status.id %}" class="btn btn-ghost text-white hover:bg-white/10 hover:shadow-lg hover:shadow-white/10 btn-circle transition-all duration-200">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+          </svg>
+        </a>
+      {% endif %}
+      <div class="flex space-x-2">
+        {% for s in all_statuses %}
+          <div class="w-2 h-2 rounded-full {% if s.id == status.id %}bg-white shadow-lg shadow-white/50{% else %}bg-white/30{% endif %} transition-all duration-300"></div>
+        {% endfor %}
+      </div>
+      {% if next_status %}
+        <a href="{% url 'statuses:view' next_status.id %}" class="btn btn-ghost text-white hover:bg-white/10 hover:shadow-lg hover:shadow-white/10 btn-circle transition-all duration-200">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+          </svg>
+        </a>
+      {% endif %}
+    </div>
+    <p class="text-center text-white/70 text-sm">Appuyez sur Échap pour fermer</p>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      window.location.href = '{% url 'chat:conversation_list' %}';
+    } else if (e.key === 'ArrowRight' && '{{ next_status.id }}') {
+      window.location.href = '{% url 'statuses:view' next_status.id %}';
+    } else if (e.key === 'ArrowLeft' && '{{ previous_status.id }}') {
+      window.location.href = '{% url 'statuses:view' previous_status.id %}';
+    }
+  });
+</script>
+
+<style>
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(22, 163, 74, 0);
+  }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.3s ease-out forwards;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s infinite;
+}
+
+.font-nunito {
+  font-family: 'Nunito', sans-serif;
+}
+</style>
+{% endblock %}

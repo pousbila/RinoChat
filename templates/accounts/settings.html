@@ -1,1 +1,177 @@
-<!-- Settings page -->
+{% extends "base.html" %}
+
+{% block title %}Paramètres{% endblock %}
+
+{% block main_class %}container mx-auto p-4 max-w-4xl{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Notifications -->
+  <div class="card bg-surface/95 backdrop-blur-md shadow-xl shadow-primary/10 border border-border/30 animate-fade-in-up" style="animation-delay: 0.1s">
+    <div class="card-body">
+      <h2 class="card-title text-xl bg-gradient-to-r from-primary to-primary-dark bg-clip-text text-transparent mb-4">Notifications</h2>
+      <form method="post" action="{% url 'accounts:settings' %}" class="space-y-4">
+        {% csrf_token %}
+        <input type="hidden" name="section" value="notifications">
+
+        <div class="form-control">
+          <label class="label cursor-pointer justify-start gap-4 hover:bg-surface-alt/50 rounded-lg p-2 transition-colors duration-200">
+            <input type="checkbox" name="messages_1to1" class="checkbox checkbox-primary" {% if user.settings.messages_1to1 == 'all' %}checked{% endif %} />
+            <span class="label-text text-text font-medium">Messages 1-to-1</span>
+          </label>
+        </div>
+
+        <div class="form-control">
+          <label class="label cursor-pointer justify-start gap-4 hover:bg-surface-alt/50 rounded-lg p-2 transition-colors duration-200">
+            <input type="checkbox" name="messages_group" class="checkbox checkbox-primary" {% if user.settings.messages_group == 'all' %}checked{% endif %} />
+            <span class="label-text text-text font-medium">Messages de groupe</span>
+          </label>
+        </div>
+
+        <div class="form-control">
+          <label class="label cursor-pointer justify-start gap-4 hover:bg-surface-alt/50 rounded-lg p-2 transition-colors duration-200">
+            <input type="checkbox" name="messages_community" class="checkbox checkbox-primary" {% if user.settings.messages_community == 'all' %}checked{% endif %} />
+            <span class="label-text text-text font-medium">Messages communauté</span>
+          </label>
+        </div>
+
+        <div class="form-control">
+          <label class="label cursor-pointer justify-start gap-4 hover:bg-surface-alt/50 rounded-lg p-2 transition-colors duration-200">
+            <input type="checkbox" name="status_notifications" class="checkbox checkbox-primary" {% if user.settings.status_notifications %}checked{% endif %} />
+            <span class="label-text text-text font-medium">Nouveaux statuts contacts</span>
+          </label>
+        </div>
+
+        <div class="form-control">
+          <label class="label cursor-pointer justify-start gap-4 hover:bg-surface-alt/50 rounded-lg p-2 transition-colors duration-200">
+            <input type="checkbox" name="sound_enabled" class="checkbox checkbox-primary" {% if user.settings.sound_enabled %}checked{% endif %} />
+            <span class="label-text text-text font-medium">Sons</span>
+          </label>
+        </div>
+
+        <button type="submit" class="btn btn-primary bg-gradient-to-r from-primary to-primary-dark text-white border-none rounded-xl shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-105 active:scale-95 transition-all duration-200">
+          Enregistrer
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confidentialité -->
+  <div class="card bg-surface/95 backdrop-blur-md shadow-xl shadow-primary/10 border border-border/30 animate-fade-in-up" style="animation-delay: 0.2s">
+    <div class="card-body">
+      <h2 class="card-title text-xl bg-gradient-to-r from-primary to-primary-dark bg-clip-text text-transparent mb-4">Confidentialité</h2>
+      <form method="post" action="{% url 'accounts:settings' %}" class="space-y-4">
+        {% csrf_token %}
+        <input type="hidden" name="section" value="privacy">
+
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text text-text font-medium">Dernière connexion</span>
+          </label>
+          <select name="last_seen_visibility" class="select select-bordered w-full bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-xl">
+            <option value="everyone" {% if user.settings.last_seen_visibility == 'everyone' %}selected{% endif %}>Tout le monde</option>
+            <option value="contacts" {% if user.settings.last_seen_visibility == 'contacts' %}selected{% endif %}>Mes contacts</option>
+            <option value="nobody" {% if user.settings.last_seen_visibility == 'nobody' %}selected{% endif %}>Personne</option>
+          </select>
+        </div>
+
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text text-text font-medium">Statut en ligne</span>
+          </label>
+          <select name="online_status_visibility" class="select select-bordered w-full bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-xl">
+            <option value="everyone" {% if user.settings.online_status_visibility == 'everyone' %}selected{% endif %}>Tout le monde</option>
+            <option value="contacts" {% if user.settings.online_status_visibility == 'contacts' %}selected{% endif %}>Mes contacts</option>
+            <option value="nobody" {% if user.settings.online_status_visibility == 'nobody' %}selected{% endif %}>Personne</option>
+          </select>
+        </div>
+
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text text-text font-medium">Photo de profil</span>
+          </label>
+          <select name="profile_photo_visibility" class="select select-bordered w-full bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-xl">
+            <option value="everyone" {% if user.settings.profile_photo_visibility == 'everyone' %}selected{% endif %}>Tout le monde</option>
+            <option value="contacts" {% if user.settings.profile_photo_visibility == 'contacts' %}selected{% endif %}>Mes contacts</option>
+            <option value="nobody" {% if user.settings.profile_photo_visibility == 'nobody' %}selected{% endif %}>Personne</option>
+          </select>
+        </div>
+
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text text-text font-medium">Qui peut m'ajouter à un groupe</span>
+          </label>
+          <select name="group_add_visibility" class="select select-bordered w-full bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-xl">
+            <option value="everyone" {% if user.settings.group_add_visibility == 'everyone' %}selected{% endif %}>Tout le monde</option>
+            <option value="contacts" {% if user.settings.group_add_visibility == 'contacts' %}selected{% endif %}>Mes contacts</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn btn-primary bg-gradient-to-r from-primary to-primary-dark text-white border-none rounded-xl shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-105 active:scale-95 transition-all duration-200">
+          Enregistrer
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Apparence -->
+  <div class="card bg-surface/95 backdrop-blur-md shadow-xl shadow-primary/10 border border-border/30 animate-fade-in-up" style="animation-delay: 0.3s">
+    <div class="card-body">
+      <h2 class="card-title text-xl bg-gradient-to-r from-primary to-primary-dark bg-clip-text text-transparent mb-4">Apparence</h2>
+      <form method="post" action="{% url 'accounts:settings' %}" class="space-y-4">
+        {% csrf_token %}
+        <input type="hidden" name="section" value="appearance">
+
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text text-text font-medium">Police</span>
+          </label>
+          <select name="font_family" class="select select-bordered w-full bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-xl">
+            <option value="inter" {% if user.settings.font_family == 'inter' %}selected{% endif %}>Inter</option>
+            <option value="nunito" {% if user.settings.font_family == 'nunito' %}selected{% endif %}>Nunito</option>
+            <option value="mulish" {% if user.settings.font_family == 'mulish' %}selected{% endif %}>Mulish</option>
+            <option value="source_sans" {% if user.settings.font_family == 'source_sans' %}selected{% endif %}>Source Sans 3</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn btn-primary bg-gradient-to-r from-primary to-primary-dark text-white border-none rounded-xl shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-105 active:scale-95 transition-all duration-200">
+          Enregistrer
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Danger Zone -->
+  <div class="card bg-surface/95 backdrop-blur-md shadow-xl shadow-danger/20 border border-danger/30 animate-fade-in-up" style="animation-delay: 0.4s">
+    <div class="card-body">
+      <h2 class="card-title text-xl text-danger mb-4">Zone de danger</h2>
+      <div class="space-y-4">
+        <a href="{% url 'accounts:profile' %}" class="btn btn-ghost text-text hover:bg-surface-alt/80 w-full rounded-xl hover:shadow-md transition-all duration-200">
+          Retour au profil
+        </a>
+        <button class="btn btn-error bg-gradient-to-r from-danger to-danger/80 text-white border-none w-full rounded-xl shadow-lg shadow-danger/25 hover:shadow-danger/40 hover:scale-105 active:scale-95 transition-all duration-200" onclick="if(confirm('Êtes-vous sûr de vouloir supprimer votre compte ? Cette action est irréversible.')) window.location.href='{% url 'accounts:delete_account' %}'">
+          Supprimer mon compte
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.5s ease-out forwards;
+  opacity: 0;
+}
+</style>
+{% endblock %}

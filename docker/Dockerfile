@@ -1,52 +1,62 @@
 # ─────────────────────────────────────────────────────────────
-# Dockerfile — RinoChat
+# Dockerfile — Multi-stage build pour RinoChat
 # ─────────────────────────────────────────────────────────────
-# Image utilisée pour les 3 services Django dans docker-compose.yml :
-#   - web         : serveur Daphne (HTTP + WebSocket)
-#   - celery      : worker Celery (tâches async)
-#   - celery-beat : planificateur Celery (tâches périodiques)
+# Ce fichier contient TOUTES les étapes de build (base, dev, prod).
+# On utilise --target pour choisir l'étape à construire.
 #
-# Build : docker compose build
+# En DEV  : docker build --target development -t rinochat:dev .
+# En PROD : docker build --target production -t rinochat:prod .
+#
+# Avantages :
+#   - Un seul fichier à maintenir
+#   - Partage du cache entre dev et prod (étape base commune)
+#   - Pas d'étape manuelle intermédiaire
+#   - BuildKit optimise automatiquement le cache
 # ─────────────────────────────────────────────────────────────
 
-# Image de base Python 3.12 allégée (slim = sans outils de dev inutiles)
-FROM python:3.12-slim
+# ── Étape 1 : Base (dépendances communes) ─────────────────────
+FROM python:3.12-slim AS base
 
-# PYTHONDONTWRITEBYTECODE : n'écrit pas les fichiers .pyc dans l'image
-# (inutiles en conteneur, économise de l'espace)
 ENV PYTHONDONTWRITEBYTECODE=1
-
-# PYTHONUNBUFFERED : affiche les logs Python immédiatement dans la console
-# (sans mise en tampon) — important pour voir les erreurs en temps réel
 ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Installation des dépendances système nécessaires à la compilation :
-#   - build-essential : compilateur C (requis par certains packages Python)
-#   - libpq-dev       : headers PostgreSQL (requis par psycopg[binary])
-# --no-install-recommends : évite d'installer des packages non essentiels
-# rm -rf /var/lib/apt/lists/* : nettoie le cache apt pour réduire la taille de l'image
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential libpq-dev \
+    build-essential \
+    libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Copie requirements.txt séparément pour bénéficier du cache Docker :
-# si requirements.txt n'a pas changé, cette couche est réutilisée
-# même si le code source a changé.
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copie tout le code source dans le conteneur
+COPY docker/entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+# ── Étape 2 : Development ─────────────────────────────────────
+FROM base AS development
+
+# En dev, on ne copie PAS le code (monté via volume dans docker-compose)
+# L'entrypoint reste le même
+ENTRYPOINT ["/entrypoint.sh"]
+
+# ── Étape 3 : Production ───────────────────────────────────────
+FROM base AS production
+
+# Copie du code source dans l'image (pas de volume en prod)
 COPY . .
 
-# Rend le script d'entrée exécutable (nécessaire sur Linux)
-RUN chmod +x docker/entrypoint.sh
+# Utilisateur non-root (sécurité)
+RUN addgroup --system appgroup && adduser --system --ingroup appgroup appuser
+RUN mkdir -p /app/staticfiles /app/media \
+    && chown -R appuser:appgroup /app
 
-# entrypoint.sh exécute les migrations et collectstatic avant de démarrer
-# le serveur (voir docker/entrypoint.sh)
-ENTRYPOINT ["docker/entrypoint.sh"]
+USER appuser
 
-# Commande par défaut : Daphne sert HTTP + WebSocket sur le port 8000.
-# Surchargée dans docker-compose.yml pour celery et celery-beat.
+# Collecte des statiques au build
+RUN python manage.py collectstatic --noinput
+
+ENTRYPOINT ["/entrypoint.sh"]
 CMD ["daphne", "-b", "0.0.0.0", "-p", "8000", "config.asgi:application"]
+
+EXPOSE 8000

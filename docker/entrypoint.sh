@@ -19,9 +19,9 @@ psycopg.connect(
 done
 echo "PostgreSQL is ready."
 
-# Migrations et collectstatic uniquement sur le service web (daphne).
+# Migrations et collectstatic sur web (daphne en prod, runserver en dev).
 # Les workers Celery démarrent après que web a migré — la base est déjà à jour.
-if [ "$1" = "daphne" ]; then
+if [ "$1" = "daphne" ] || [ "$1" = "python" ]; then
   echo "Running migrations..."
   python manage.py migrate --noinput
 

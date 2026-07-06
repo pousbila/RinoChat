@@ -1,26 +1,44 @@
+# ─────────────────────────────────────────────────────────────
+# docker-compose.yml — Configuration BASE (production)
+# ─────────────────────────────────────────────────────────────
+# Ce fichier définit la configuration commune à tous les environnements.
+# Il est orienté production : pas de volumes de code, pas de hot reload.
+#
+# En développement, docker-compose.override.yml est fusionné
+# AUTOMATIQUEMENT par Docker Compose (sans flag supplémentaire) :
+#   docker compose up          → base + override (DEV)
+#   docker compose -f docker-compose.yml up → base seule (PROD)
+#
+# Bonne pratique : les secrets (mots de passe, clés) ne sont jamais
+# codés en dur ici — ils viennent du fichier .env via env_file.
+# ─────────────────────────────────────────────────────────────
+
 services:
+
+  # ── Base de données PostgreSQL 16 ──────────────────────────
   db:
     image: postgres:16-alpine
     env_file:
       - .env
     environment:
+      # Ces variables sont lues depuis .env et passées à PostgreSQL
+      # pour créer la base et l'utilisateur au premier démarrage.
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    ports:
-      - "5432:5432"
     volumes:
+      # Volume nommé : les données persistent entre les redémarrages
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]      
+      # pg_isready vérifie que PostgreSQL accepte les connexions
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
       interval: 5s
       timeout: 5s
       retries: 5
 
+  # ── Cache et broker Redis 7 ─────────────────────────────────
   redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -29,14 +47,17 @@ services:
       timeout: 5s
       retries: 5
 
+  # ── Serveur web Django (Daphne ASGI) ────────────────────────
   web:
     build:
       context: .
       dockerfile: docker/Dockerfile
+      target: production   # cible l'étape production du multi-stage build
     command: daphne -b 0.0.0.0 -p 8000 config.asgi:application
     env_file:
       - .env
     environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432
       REDIS_URL: redis://redis:6379/0
@@ -45,7 +66,8 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - .:/app
+      # En prod : seuls les médias uploadés sont persistés via volume
+      # Le code SOURCE est dans l'image (COPY dans Dockerfile.prod)
       - media_data:/app/media
     depends_on:
       db:
@@ -53,27 +75,28 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "python manage.py check --deploy 2>/dev/null || python -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8000/admin/\")'"]
+      test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8000/\")'"]
       interval: 10s
       timeout: 10s
       retries: 5
       start_period: 30s
 
+  # ── Worker Celery (tâches asynchrones) ─────────────────────
   celery_worker:
     build:
       context: .
-      dockerfile: docker/Dockerfile
+      dockerfile: docker/Dockerfile.prod
     command: celery -A config worker -l info
     env_file:
       - .env
     environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
     volumes:
-      - .:/app
       - media_data:/app/media
     depends_on:
       db:
@@ -81,26 +104,27 @@ services:
       redis:
         condition: service_healthy
 
+  # ── Planificateur Celery Beat (tâches périodiques) ──────────
   celery_beat:
     build:
       context: .
-      dockerfile: docker/Dockerfile
+      dockerfile: docker/Dockerfile.prod
     command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
     env_file:
       - .env
     environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
-    volumes:
-      - .:/app
     depends_on:
       web:
         condition: service_healthy
 
+# ── Volumes persistants ──────────────────────────────────────
 volumes:
-  postgres_data:
-  redis_data:
-  media_data:
+  postgres_data:   # données PostgreSQL
+  redis_data:      # données Redis (cache persistant optionnel)
+  media_data:      # fichiers uploadés par les utilisateurs

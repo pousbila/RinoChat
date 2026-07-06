@@ -18,6 +18,8 @@ Commande pour lancer ces tests :
   pytest accounts/tests/test_auth.py -v
 """
 
+import re
+
 import pytest
 
 # ─────────────────────────────────────────────────────────────
@@ -342,8 +344,37 @@ def test_create_user_normalise_email_en_minuscules():
 #   méthodes .post() avec data dict, etc.)
 # ══════════════════════════════════════════════════════════════
 
+import re
+
+from django.conf import settings
+from django.core import mail
 from django.urls import reverse
 from rest_framework.test import APIClient
+
+
+def _extraire_otp_email(body: str) -> str:
+    """
+    Extrait le code OTP à 6 chiffres depuis le corps d'un email de test.
+    """
+    match = re.search(r"\b(\d{6})\b", body)
+    assert match, f"OTP 6 chiffres introuvable dans l'email : {body}"
+    return match.group(1)
+
+
+def _confirmer_email_via_otp(api_client, email):
+    """
+    Helper : inscrit, récupère l'OTP depuis mail.outbox et confirme l'email.
+    Retourne l'utilisateur confirmé.
+    """
+    otp = _extraire_otp_email(mail.outbox[0].body)
+    confirm_url = reverse("accounts:verify-otp")
+    # Simuler la session pending_otp_email via le client
+    session = api_client.session
+    session["pending_otp_email"] = email
+    session.save()
+    api_client.post(confirm_url, {"otp": otp})
+    from accounts.models import User
+    return User.objects.get(email=email)
 
 
 @pytest.fixture
@@ -408,6 +439,55 @@ def test_register_api_retourne_les_donnees_utilisateur(api_client, donnees_inscr
 
 
 @pytest.mark.django_db
+def test_register_api_envoie_un_email_avec_otp(api_client, donnees_inscription_valides):
+    """
+    AUTH-01 : l'inscription envoie un email contenant un OTP à 6 chiffres.
+    """
+    url = reverse("accounts:api-register")
+    response = api_client.post(url, donnees_inscription_valides, format="json")
+
+    assert response.status_code == 201
+    assert len(mail.outbox) == 1
+    assert "code de confirmation" in mail.outbox[0].subject.lower()
+    assert re.search(r"\b\d{6}\b", mail.outbox[0].body)
+
+
+@pytest.mark.django_db
+def test_confirm_email_via_otp_active_le_compte(api_client, donnees_inscription_valides):
+    """
+    AUTH-01 : saisir le bon OTP active is_email_verified.
+    """
+    from accounts.models import User
+
+    register_url = reverse("accounts:api-register")
+    api_client.post(register_url, donnees_inscription_valides, format="json")
+    user = _confirmer_email_via_otp(api_client, donnees_inscription_valides["email"])
+
+    assert user.is_email_verified is True
+
+
+@pytest.mark.django_db
+def test_login_api_refuse_un_email_non_verifie(api_client, donnees_inscription_valides):
+    """
+    AUTH-01 : un compte non confirme ne doit pas ouvrir de session.
+
+    Pourquoi ce test ?
+    Le compte devient utilisable apres validation du lien email.
+    """
+    register_url = reverse("accounts:api-register")
+    api_client.post(register_url, donnees_inscription_valides, format="json")
+
+    login_url = reverse("accounts:api-login")
+    response = api_client.post(login_url, {
+        "email": donnees_inscription_valides["email"],
+        "password": donnees_inscription_valides["password"],
+    }, format="json")
+
+    assert response.status_code == 400
+    assert "email" in str(response.data).lower()
+
+
+@pytest.mark.django_db
 def test_register_api_retourne_400_si_email_deja_pris(api_client, donnees_inscription_valides):
     """
     Tenter de s'inscrire deux fois avec le même email doit retourner HTTP 400.
@@ -463,11 +543,10 @@ def test_login_api_retourne_200_avec_identifiants_valides(api_client, donnees_in
     """
     Une connexion avec les bons identifiants doit retourner HTTP 200.
     """
-    # On crée d'abord le compte
     register_url = reverse("accounts:api-register")
     api_client.post(register_url, donnees_inscription_valides, format="json")
+    _confirmer_email_via_otp(api_client, donnees_inscription_valides["email"])
 
-    # Puis on se connecte
     login_url = reverse("accounts:api-login")
     response = api_client.post(login_url, {
         "email": donnees_inscription_valides["email"],
@@ -485,6 +564,7 @@ def test_login_api_retourne_400_avec_mauvais_mot_de_passe(api_client, donnees_in
     """
     register_url = reverse("accounts:api-register")
     api_client.post(register_url, donnees_inscription_valides, format="json")
+    _confirmer_email_via_otp(api_client, donnees_inscription_valides["email"])
 
     login_url = reverse("accounts:api-login")
     response = api_client.post(login_url, {
@@ -521,6 +601,7 @@ def test_logout_api_retourne_200_si_connecte(api_client, donnees_inscription_val
     """
     register_url = reverse("accounts:api-register")
     api_client.post(register_url, donnees_inscription_valides, format="json")
+    _confirmer_email_via_otp(api_client, donnees_inscription_valides["email"])
 
     login_url = reverse("accounts:api-login")
     api_client.post(login_url, {
@@ -547,3 +628,265 @@ def test_logout_api_retourne_403_si_non_connecte(api_client):
     response = api_client.post(logout_url, format="json")
 
     assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_login_api_verrouille_apres_cinq_echecs(api_client, donnees_inscription_valides):
+    """
+    AUTH-02 : cinq echecs de connexion verrouillent temporairement le compte.
+    """
+    from accounts.models import User
+
+    register_url = reverse("accounts:api-register")
+    api_client.post(register_url, donnees_inscription_valides, format="json")
+    _confirmer_email_via_otp(api_client, donnees_inscription_valides["email"])
+
+    login_url = reverse("accounts:api-login")
+    for _ in range(5):
+        response = api_client.post(login_url, {
+            "email": donnees_inscription_valides["email"],
+            "password": "MauvaisMotDePasse1",
+        }, format="json")
+        assert response.status_code == 400
+
+    user = User.objects.get(email=donnees_inscription_valides["email"])
+    assert user.login_failed_attempts == 5
+    assert user.login_locked_until is not None
+
+    response = api_client.post(login_url, {
+        "email": donnees_inscription_valides["email"],
+        "password": donnees_inscription_valides["password"],
+    }, format="json")
+
+    assert response.status_code == 400
+    assert "verrouill" in str(response.data).lower()
+
+
+@pytest.mark.django_db
+def test_password_reset_api_envoie_un_lien_usage_unique(api_client, donnees_inscription_valides):
+    """
+    AUTH-04 : une demande de reset doit envoyer un lien signe.
+
+    Pourquoi ce test ?
+    La recuperation d'acces depend d'un email avec token a usage unique.
+    """
+    register_url = reverse("accounts:api-register")
+    api_client.post(register_url, donnees_inscription_valides, format="json")
+    mail.outbox.clear()
+
+    reset_url = reverse("accounts:api-password-reset")
+    response = api_client.post(reset_url, {"email": donnees_inscription_valides["email"]}, format="json")
+
+    assert response.status_code == 200
+    assert len(mail.outbox) == 1
+    assert "Reinitialisation" in mail.outbox[0].subject
+    assert "/accounts/reset-password/" in mail.outbox[0].body
+
+
+@pytest.mark.django_db
+def test_password_reset_confirm_api_change_le_mot_de_passe(api_client, donnees_inscription_valides):
+    """
+    AUTH-04 : le lien de reset permet de definir un nouveau mot de passe.
+    """
+    register_url = reverse("accounts:api-register")
+    api_client.post(register_url, donnees_inscription_valides, format="json")
+    _confirmer_email_via_otp(api_client, donnees_inscription_valides["email"])
+    mail.outbox.clear()
+
+    reset_url = reverse("accounts:api-password-reset")
+    api_client.post(reset_url, {"email": donnees_inscription_valides["email"]}, format="json")
+
+    # Le reset utilise toujours un lien signé (pas OTP)
+    import re as _re
+    match = _re.search(r"(/accounts/reset-password/[^\s]+)", mail.outbox[0].body)
+    assert match, "Lien reset introuvable dans l'email"
+    reset_path = match.group(1)
+
+    response = api_client.post(reset_path, {"password": "NouveauMotdepasse1"}, format="json")
+    assert response.status_code == 200
+
+    login_url = reverse("accounts:api-login")
+    response = api_client.post(login_url, {
+        "email": donnees_inscription_valides["email"],
+        "password": "NouveauMotdepasse1",
+    }, format="json")
+
+    assert response.status_code == 200
+
+
+# ══════════════════════════════════════════════════════════════
+# GROUPE 5 — Tests OTP (verify_email_otp, send_email_otp)
+# ══════════════════════════════════════════════════════════════
+
+@pytest.mark.django_db
+def test_verify_otp_correct_active_le_compte():
+    """
+    Un OTP correct active is_email_verified et efface l'OTP en base.
+    """
+    from accounts.services.auth import send_email_otp, verify_email_otp
+    from accounts.models import User
+
+    user = User.objects.create_user(
+        username="otp1@example.com", email="otp1@example.com",
+        password="Motdepasse1", display_name="OTP1", is_email_verified=False,
+    )
+    otp = send_email_otp(user)
+    verify_email_otp(user, otp)
+    user.refresh_from_db()
+
+    assert user.is_email_verified is True
+    assert user.email_otp is None
+    assert user.email_otp_expires_at is None
+
+
+@pytest.mark.django_db
+def test_verify_otp_incorrect_leve_exception():
+    """
+    Un OTP incorrect doit lever une ValidationError.
+    """
+    from django.core.exceptions import ValidationError
+    from accounts.services.auth import send_email_otp, verify_email_otp
+    from accounts.models import User
+
+    user = User.objects.create_user(
+        username="otp2@example.com", email="otp2@example.com",
+        password="Motdepasse1", display_name="OTP2", is_email_verified=False,
+    )
+    send_email_otp(user)
+
+    with pytest.raises(ValidationError) as exc_info:
+        verify_email_otp(user, "000000")
+    assert "incorrect" in str(exc_info.value).lower()
+
+
+@pytest.mark.django_db
+def test_verify_otp_expire_leve_exception():
+    """
+    Un OTP expiré doit lever une ValidationError.
+    """
+    from django.core.exceptions import ValidationError
+    from django.utils import timezone
+    from accounts.services.auth import send_email_otp, verify_email_otp
+    from accounts.models import User
+
+    user = User.objects.create_user(
+        username="otp3@example.com", email="otp3@example.com",
+        password="Motdepasse1", display_name="OTP3", is_email_verified=False,
+    )
+    otp = send_email_otp(user)
+    # Forcer l'expiration
+    user.email_otp_expires_at = timezone.now() - timezone.timedelta(minutes=1)
+    user.save(update_fields=["email_otp_expires_at"])
+
+    with pytest.raises(ValidationError) as exc_info:
+        verify_email_otp(user, otp)
+    assert "expir" in str(exc_info.value).lower()
+
+
+@pytest.mark.django_db
+def test_verify_otp_html_redirige_vers_login(api_client, donnees_inscription_valides):
+    """
+    Soumettre le bon OTP via la vue HTML redirige vers /accounts/login/.
+    """
+    from django.test import Client
+    client = Client()
+
+    register_url = reverse("accounts:register")
+    client.post(register_url, donnees_inscription_valides)
+    otp = _extraire_otp_email(mail.outbox[0].body)
+
+    verify_url = reverse("accounts:verify-otp")
+    response = client.post(verify_url, {"otp": otp})
+
+    assert response.status_code == 302
+    assert "/accounts/login/" in response["Location"]
+
+
+@pytest.mark.django_db
+def test_verify_otp_html_get_affiche_page_dedicace(api_client, donnees_inscription_valides):
+    """
+    GET /accounts/verify-otp/ affiche la page dédiée si session active.
+    """
+    from django.test import Client
+    client = Client()
+
+    register_url = reverse("accounts:register")
+    client.post(register_url, donnees_inscription_valides)
+
+    verify_url = reverse("accounts:verify-otp")
+    response = client.get(verify_url)
+
+    assert response.status_code == 200
+    assert b"verify_otp" in response.content or b"Confirmez" in response.content
+
+
+@pytest.mark.django_db
+def test_verify_otp_html_mauvais_code_affiche_erreur(api_client, donnees_inscription_valides):
+    """
+    Soumettre un mauvais OTP réaffiche la page avec une erreur.
+    """
+    from django.test import Client
+    client = Client()
+
+    register_url = reverse("accounts:register")
+    client.post(register_url, donnees_inscription_valides)
+
+    verify_url = reverse("accounts:verify-otp")
+    response = client.post(verify_url, {"otp": "000000"})
+
+    assert response.status_code == 200
+    assert b"incorrect" in response.content.lower()
+
+
+@pytest.mark.django_db
+def test_login_redirige_vers_verify_otp_si_email_non_verifie():
+    """
+    Se connecter avec un email non vérifié redirige vers /accounts/verify-otp/.
+    """
+    from django.test import Client
+    from accounts.models import User
+    client = Client()
+
+    User.objects.create_user(
+        username="unverified@example.com",
+        email="unverified@example.com",
+        password="Motdepasse1",
+        display_name="Unverified",
+        is_email_verified=False,
+    )
+
+    login_url = reverse("accounts:login")
+    response = client.post(login_url, {"email": "unverified@example.com", "password": "Motdepasse1"})
+
+    assert response.status_code == 302
+    assert "/accounts/verify-otp/" in response["Location"]
+
+
+@pytest.mark.django_db
+def test_resend_otp_envoie_nouveau_code(api_client, donnees_inscription_valides):
+    """
+    Cliquer sur Renvoyer envoie un nouvel OTP et affiche le message de confirmation.
+    """
+    from django.test import Client
+    client = Client()
+
+    register_url = reverse("accounts:register")
+    client.post(register_url, donnees_inscription_valides)
+    assert len(mail.outbox) == 1
+
+    resend_url = reverse("accounts:resend-otp")
+    response = client.post(resend_url)
+
+    assert response.status_code == 200
+    assert len(mail.outbox) == 2
+    assert re.search(r"\b\d{6}\b", mail.outbox[1].body)
+
+
+def test_session_expire_apres_trente_jours():
+    """
+    AUTH-02 : la session persistante doit expirer apres 30 jours.
+
+    Pourquoi ce test ?
+    Le PRD fixe explicitement la duree d'inactivite maximale des sessions.
+    """
+    assert settings.SESSION_COOKIE_AGE == 60 * 60 * 24 * 30

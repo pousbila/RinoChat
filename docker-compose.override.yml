@@ -1,0 +1,75 @@
+# ─────────────────────────────────────────────────────────────
+# docker-compose.override.yml — Surcharges DÉVELOPPEMENT
+# ─────────────────────────────────────────────────────────────
+# Ce fichier est FUSIONNÉ AUTOMATIQUEMENT avec docker-compose.yml
+# quand tu lances : docker compose up
+#
+# Il surcharge uniquement ce qui doit être différent en dev :
+#   ✅ Hot reload du code Python (volume .:/app)
+#   ✅ runserver Django au lieu de Daphne (rechargement auto)
+#   ✅ Settings de développement (DEBUG=True, emails console)
+#   ✅ Ports exposés pour accès direct à la DB et Redis depuis l'hôte
+#   ✅ Pas d'utilisateur non-root (simplifie les permissions en dev)
+#
+# JAMAIS committer des secrets dans ce fichier.
+# ─────────────────────────────────────────────────────────────
+
+services:
+
+  # ── Serveur web en mode développement ───────────────────────
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: development   # cible l'étape development du multi-stage build
+    # runserver détecte les changements de fichiers Python et se recharge
+    # automatiquement. C'est le hot reload Django natif.
+    command: python manage.py runserver 0.0.0.0:8000
+    environment:
+      # Surcharge le settings module pour utiliser development.py
+      DJANGO_SETTINGS_MODULE: config.settings.development
+      # Sur Windows, les événements inotify ne sont pas propagés aux conteneurs
+      # Linux via les volumes montés. WATCHFILES_FORCE_POLLING force watchfiles
+      # à utiliser le polling au lieu des événements filesystem natifs.
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      # Monte tout le code source dans le conteneur.
+      # Chaque modification de fichier est immédiatement visible
+      # sans reconstruire l'image Docker.
+      - .:/app
+      - media_data:/app/media
+      # Monte le dossier local media/emails pour lire les OTP facilement
+      - ./media/emails:/app/media/emails
+
+  # ── Worker Celery en dev ─────────────────────────────────────
+  celery_worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.development
+    volumes:
+      - .:/app
+      - media_data:/app/media
+
+  # ── Beat Celery en dev ───────────────────────────────────────
+  celery_beat:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.development
+    volumes:
+      - .:/app
+
+  # ── PostgreSQL en dev : expose le port pour accès direct ────
+  # Permet de se connecter depuis DBeaver, TablePlus, etc. sur localhost:5432
+  db:
+    ports:
+      - "5432:5432"
+
+  # ── Redis en dev : expose le port pour inspection directe ───
+  # Permet d'utiliser redis-cli ou RedisInsight sur localhost:6379
+  redis:
+    ports:
+      - "6379:6379"
