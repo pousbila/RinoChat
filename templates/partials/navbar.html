@@ -1,21 +1,62 @@
 {# Barre de navigation RinoChat #}
-<nav class="navbar bg-surface border-b border-border">
+<nav class="navbar bg-surface border-b border-border px-4">
   <div class="navbar-start">
     <a class="btn btn-ghost text-primary font-bold text-xl" href="/">RinoChat</a>
   </div>
 
   {% if request.user.is_authenticated %}
     <div class="navbar-end">
-      <span class="mr-4 text-text">{{ request.user.display_name }}</span>
-      <form method="post" action="{% url 'accounts:logout' %}" style="display:inline">
-        {% csrf_token %}
-        <button class="btn btn-ghost text-text hover:bg-surface-alt" type="submit">Déconnexion</button>
-      </form>
+      <!-- Menu hamburger pour mobile -->
+      <div class="dropdown dropdown-end">
+        <div tabindex="0" role="button" class="btn btn-ghost lg:hidden">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </div>
+        <ul tabindex="0" class="menu menu-sm dropdown-content mt-3 z-[1] p-2 shadow bg-surface border border-border rounded-box w-52">
+          <li>
+            <span class="text-text font-medium">{{ request.user.display_name }}</span>
+          </li>
+          <li>
+            <form method="post" action="{% url 'accounts:logout' %}">
+              {% csrf_token %}
+              <button type="submit" class="text-text hover:text-danger">Déconnexion</button>
+            </form>
+          </li>
+        </ul>
+      </div>
+      <!-- Version desktop -->
+      <div class="hidden lg:flex lg:items-center">
+        <span class="mr-4 text-text">{{ request.user.display_name }}</span>
+        <form method="post" action="{% url 'accounts:logout' %}" style="display:inline">
+          {% csrf_token %}
+          <button class="btn btn-ghost text-text hover:bg-surface-alt" type="submit">Déconnexion</button>
+        </form>
+      </div>
     </div>
   {% else %}
     <div class="navbar-end">
-      <a class="btn btn-ghost text-text hover:bg-surface-alt mr-2" href="{% url 'accounts:login' %}">Connexion</a>
-      <a class="btn btn-primary bg-primary hover:bg-primary-dark text-white border-none" href="{% url 'accounts:register' %}">S'inscrire</a>
+      <!-- Menu hamburger pour mobile -->
+      <div class="dropdown dropdown-end">
+        <div tabindex="0" role="button" class="btn btn-ghost lg:hidden">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </div>
+        <ul tabindex="0" class="menu menu-sm dropdown-content mt-3 z-[1] p-2 shadow bg-surface border border-border rounded-box w-52">
+          <li>
+            <a class="text-text hover:text-primary" href="{% url 'accounts:login' %}">Connexion</a>
+          </li>
+          <li>
+            <a class="text-text hover:text-primary" href="{% url 'accounts:register' %}">S'inscrire</a>
+          </li>
+        </ul>
+      </div>
+      <!-- Version desktop -->
+      <div class="hidden lg:flex">
+        <a class="btn btn-ghost text-text hover:bg-surface-alt mr-2" href="{% url 'accounts:login' %}">Connexion</a>
+        <a class="btn btn-primary bg-primary hover:bg-primary-dark text-white border-none" href="{% url 'accounts:register' %}">S'inscrire</a>
+      </div>
     </div>
   {% endif %}
 </nav>

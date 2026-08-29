@@ -7,9 +7,9 @@
 {% block content %}
 <div class="space-y-6">
   <!-- Header -->
-  <div class="flex justify-between items-center animate-fade-in-up">
-    <h1 class="text-3xl font-bold bg-gradient-to-r from-primary to-primary-dark bg-clip-text text-transparent">Communautés</h1>
-    <a href="{% url 'communities:create' %}" class="btn btn-primary bg-gradient-to-r from-primary to-primary-dark text-white border-none shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-105 active:scale-95 transition-all duration-200">
+  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 animate-fade-in-up">
+    <h1 class="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-primary to-primary-dark bg-clip-text text-transparent">Communautés</h1>
+    <a href="{% url 'communities:create' %}" class="btn btn-primary bg-gradient-to-r from-primary to-primary-dark text-white border-none shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-105 active:scale-95 transition-all duration-200 w-full sm:w-auto">
       Créer une communauté
     </a>
   </div>
@@ -17,7 +17,7 @@
   <!-- Recherche et filtres avec glassmorphism -->
   <div class="card bg-surface/95 backdrop-blur-md shadow-xl shadow-primary/10 border border-border/30 animate-fade-in-up" style="animation-delay: 0.1s">
     <div class="card-body">
-      <div class="flex space-x-4">
+      <div class="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-4">
         <div class="flex-1 relative">
           <input
             type="text"
@@ -28,7 +28,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
         </div>
-        <select class="select select-bordered bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-xl">
+        <select class="select select-bordered w-full sm:w-auto bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-xl">
           <option value="">Toutes les catégories</option>
           <option value="tech">Technologie</option>
           <option value="gaming">Jeux vidéo</option>

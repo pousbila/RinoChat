@@ -7,7 +7,7 @@
 {% block content %}
 <div class="flex h-screen">
   <!-- Sidebar - Liste des conversations avec glassmorphism -->
-  <div class="w-80 bg-surface/95 backdrop-blur-sm border-r border-border/30 flex flex-col">
+  <div class="w-full md:w-80 bg-surface/95 backdrop-blur-sm border-r border-border/30 flex flex-col {% if active_conversation %}hidden md:flex{% endif %}" id="sidebar">
     <!-- Header sidebar avec effet glass -->
     <div class="p-4 border-b border-border/20 bg-surface/50 backdrop-blur-md">
       <div class="flex items-center justify-between">
@@ -72,11 +72,16 @@
   </div>
 
   <!-- Zone principale de chat avec fond dégradé -->
-  <div class="flex-1 flex flex-col bg-gradient-to-b from-bg via-bg to-surface-alt/30">
+  <div class="flex-1 flex flex-col bg-gradient-to-b from-bg via-bg to-surface-alt/30 {% if not active_conversation %}hidden md:flex{% endif %}" id="chat-area">
     {% if active_conversation %}
       <!-- Header conversation avec glassmorphism -->
       <div class="p-4 border-b border-border/20 bg-surface/50 backdrop-blur-md">
         <div class="flex items-center justify-between">
+          <button onclick="toggleSidebar()" class="md:hidden btn btn-ghost btn-circle btn-sm hover:bg-surface-alt/80 transition-colors duration-200 mr-2">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-text-secondary hover:text-primary transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
           <div class="flex items-center space-x-3">
             <div class="avatar">
               <div class="w-10 h-10 rounded-full border-2 border-border flex items-center justify-center">
@@ -110,11 +115,11 @@
       </div>
 
       <!-- Zone de messages avec animation d'apparition -->
-      <div class="flex-1 overflow-y-auto p-6">
+      <div class="flex-1 overflow-y-auto p-4 md:p-6">
         <div id="messages-container" class="space-y-4">
           {% for message in messages %}
             <div class="flex {% if message.sender == request.user %}justify-end{% else %}justify-start{% endif %} {% if forloop.first %}animate-fade-in-up{% endif %}" style="{% if forloop.first %}animation-delay: 0.1s{% endif %}">
-              <div class="max-w-xs lg:max-w-md">
+              <div class="max-w-[85%] sm:max-w-xs lg:max-w-md">
                 <div class="p-3 rounded-2xl {% if message.sender == request.user %}rounded-tr-sm bg-gradient-to-br from-bubble-out to-bubble-out/90 text-bubble-out-text shadow-md shadow-primary/10{% else %}rounded-tl-sm bg-surface border border-border/30 text-text shadow-sm{% endif %}">
                   <p>{{ message.content }}</p>
                 </div>
@@ -130,17 +135,17 @@
       </div>
 
       <!-- Zone de saisie comme une île flottante -->
-      <div class="p-4 bg-surface/90 backdrop-blur-md border-t border-border/20">
-        <form method="post" action="{% url 'chat:send_message' active_conversation.id %}" class="flex space-x-3">
+      <div class="p-3 md:p-4 bg-surface/90 backdrop-blur-md border-t border-border/20">
+        <form method="post" action="{% url 'chat:send_message' active_conversation.id %}" class="flex space-x-2 md:space-x-3">
           {% csrf_token %}
           <div class="flex-1 relative">
-            <input type="text" name="content" placeholder="Écrivez un message..." class="input input-bordered flex-1 bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-full pl-4 pr-12" required autocomplete="off">
+            <input type="text" name="content" placeholder="Écrivez un message..." class="input input-bordered flex-1 bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-full pl-4 pr-10 md:pr-12" required autocomplete="off">
             <button class="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary hover:text-primary transition-colors">
               😊
             </button>
           </div>
-          <button type="submit" class="btn btn-primary bg-gradient-to-r from-primary to-primary-dark text-white border-none shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-105 active:scale-95 transition-all duration-200 btn-circle">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <button type="submit" class="btn btn-primary bg-gradient-to-r from-primary to-primary-dark text-white border-none shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-105 active:scale-95 transition-all duration-200 btn-circle btn-sm md:btn-md">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 md:h-5 md:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
             </svg>
           </button>
@@ -196,5 +201,20 @@
 .font-nunito {
   font-family: 'Nunito', sans-serif;
 }
+
+<script>
+function toggleSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  const chatArea = document.getElementById('chat-area');
+  
+  if (sidebar.classList.contains('hidden')) {
+    sidebar.classList.remove('hidden');
+    chatArea.classList.add('hidden');
+  } else {
+    sidebar.classList.add('hidden');
+    chatArea.classList.remove('hidden');
+  }
+}
+</script>
 </style>
 {% endblock %}

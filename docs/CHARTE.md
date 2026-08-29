@@ -1,6 +1,28 @@
 # Charte graphique — RinoChat
 
-## 1. Règle absolue
+## 1. Règles absolues
+
+### 1.1 Mobile-First Obligatoire
+
+> **Toute l'application doit être conçue avec une approche mobile-first.**
+> Cette règle s'applique à tout développement, toute modification et tout agent IA travaillant sur RinoChat.
+
+**Principes mobile-first :**
+- Concevoir d'abord pour les écrans mobiles (< 640px)
+- Utiliser les classes Tailwind mobile-first (ex: `class="w-full md:w-1/2"`)
+- Éviter les layouts fixes qui ne s'adaptent pas
+- Tester sur mobile avant desktop
+- Utiliser des breakpoints progressifs: `sm:`, `md:`, `lg:`, `xl:`, `2xl:`
+
+**Breakpoints Tailwind :**
+- `default`: < 640px (mobile)
+- `sm:`: ≥ 640px (grand mobile)
+- `md:`: ≥ 768px (tablet)
+- `lg:`: ≥ 1024px (desktop)
+- `xl:`: ≥ 1280px (grand desktop)
+- `2xl:`: ≥ 1536px (écran large)
+
+### 1.2 Variables CSS et Couleurs
 
 > **Jamais de couleur ou de police en dur dans les templates ou les fichiers CSS des apps.**
 > Toujours utiliser les variables CSS définies dans `static/css/base.css` ou les classes Tailwind CSS configurées.
