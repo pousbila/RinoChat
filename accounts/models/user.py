@@ -36,3 +36,15 @@ class User(AbstractUser):
 
     def __str__(self):
         return self.display_name or self.email or self.username
+
+    @property
+    def initials(self) -> str:
+        """Retourne les initiales (prénom + nom) pour l'avatar par défaut."""
+        source = (self.display_name or f"{self.first_name} {self.last_name}").strip()
+        parts = [part for part in source.split() if part]
+        if len(parts) >= 2:
+            return f"{parts[0][0]}{parts[-1][0]}".upper()
+        if len(parts) == 1:
+            return parts[0][0].upper()
+        fallback = (self.email or self.username or "?").strip()
+        return fallback[0].upper() if fallback else "?"

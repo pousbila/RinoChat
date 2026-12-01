@@ -2,29 +2,35 @@
 /* CSS Variables for Tailwind CSS integration */
 
 :root {
-  /* Mode clair */
-  --color-bg: #F1EFE8;
+  /* Mode clair — Cyan pur + Neutres gris clair sans dominante bleue */
+  --color-bg: #F4F6F7;
   --color-surface: #FFFFFF;
-  --color-surface-alt: #E8E6DF;
-  --color-primary: #0E7C8C;
-  --color-primary-dark: #0A5F6D;
-  --color-primary-light: #E0F4F6;
-  --color-bubble-out: #0E7C8C;
+  --color-surface-alt: #EBEEF0;
+  --color-primary: #00A8C6;
+  --color-primary-dark: #0089A3;
+  --color-primary-light: #E0F9FD;
+  --color-bubble-out: #00A8C6;
   --color-bubble-out-text: #FFFFFF;
   --color-bubble-in: #FFFFFF;
-  --color-bubble-in-text: #1A1A1A;
-  --color-text: #1A1A1A;
-  --color-text-secondary: #6B7280;
-  --color-border: #D1CFC8;
+  --color-bubble-in-text: #111820;
+  --color-text: #111820;
+  --color-text-secondary: #52606D;
+  --color-border: #D5DCE0;
   --color-danger: #DC2626;
   --color-warning: #D97706;
-  --color-info: #2563EB;
+  --color-info: #00A8C6;
   --color-success: #16A34A;
-  --color-overlay: rgba(0,0,0,0.45);
+  --color-overlay: rgba(10, 22, 26, 0.5);
 
-  /* Marque (logo Vesica) */
-  --color-accent: #3FD0E0;
-  --color-logo-bg: #13222A;
+  /* Marque & Rail de navigation (charbon neutre + cyan lumineux) */
+  --color-accent: #22D3EE;
+  --color-logo-bg: #0A161A;
+  --color-sidebar: #0A161A;
+  --color-sidebar-text: #94A3A8;
+  --color-sidebar-hover: #13282F;
+  --color-sidebar-active-bg: #102F38;
+  --color-sidebar-active-text: #22D3EE;
+  --color-sidebar-border: #193138;
 
   /* Typographie */
   --font-family: 'Inter', sans-serif;
@@ -48,25 +54,32 @@
 }
 
 [data-theme="dark"] {
-  /* Mode sombre */
-  --color-bg: #0F1115;
-  --color-surface: #1A1D23;
-  --color-surface-alt: #22262E;
-  --color-primary: #3FD0E0;
-  --color-primary-dark: #2BB8C8;
-  --color-primary-light: #0E2F33;
-  --color-bubble-out: #3FD0E0;
-  --color-bubble-out-text: #0F1115;
-  --color-bubble-in: #22262E;
-  --color-bubble-in-text: #E5E7EB;
-  --color-text: #E5E7EB;
-  --color-text-secondary: #9CA3AF;
-  --color-border: #2E3340;
+  /* Mode sombre — Neutres charbon + Cyan pur (#22D3EE) */
+  --color-bg: #0E1214;
+  --color-surface: #151B1E;
+  --color-surface-alt: #1D2529;
+  --color-primary: #22D3EE;
+  --color-primary-dark: #00A8C6;
+  --color-primary-light: #0F2E36;
+  --color-bubble-out: #22D3EE;
+  --color-bubble-out-text: #0A161A;
+  --color-bubble-in: #1D2529;
+  --color-bubble-in-text: #F1F5F6;
+  --color-text: #F1F5F6;
+  --color-text-secondary: #94A3A8;
+  --color-border: #28343A;
   --color-danger: #EF4444;
   --color-warning: #F59E0B;
-  --color-info: #3B82F6;
+  --color-info: #22D3EE;
   --color-success: #22C55E;
-  --color-overlay: rgba(0,0,0,0.65);
+  --color-overlay: rgba(5, 10, 12, 0.7);
+  --color-accent: #67E8F9;
+  --color-sidebar: #090D0F;
+  --color-sidebar-text: #94A3A8;
+  --color-sidebar-hover: #142228;
+  --color-sidebar-active-bg: #0F2E36;
+  --color-sidebar-active-text: #22D3EE;
+  --color-sidebar-border: #1C292F;
 }
 
 /* Police configuration */
@@ -88,7 +101,6 @@ body {
   line-height: 1.5;
 }
 
-
 /* ─────────────────────────────────────────────
    Loader global — logo Vesica animé
    Affiché au submit d'un formulaire (voir static/js/utils.js).
@@ -102,7 +114,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: var(--spacing-md);
-  background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+  background: color-mix(in srgb, var(--color-bg) 85%, transparent);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   opacity: 0;
@@ -124,7 +136,8 @@ body {
 .rc-loader__label {
   margin: 0;
   font-size: var(--font-size-sm);
-  color: var(--color-text-secondary);
+  font-weight: 500;
+  color: var(--color-text);
 }
 
 .rc-loader__a  { fill: var(--color-primary); }
@@ -168,8 +181,14 @@ body {
 
 /* ─────────────────────────────────────────────
    Sidebar minimaliste de l'application (mobile-first)
-   Mobile : barre d'onglets en bas. md+ : rail vertical à gauche.
+   Rail profond à fort contraste, aligné avec le logo Vesica.
    ───────────────────────────────────────────── */
+.rc-sidebar {
+  background-color: var(--color-sidebar);
+  border-color: var(--color-sidebar-border);
+  color: var(--color-sidebar-text);
+}
+
 .rc-nav-item {
   display: flex;
   align-items: center;
@@ -177,21 +196,57 @@ body {
   width: 44px;
   height: 44px;
   border-radius: var(--radius-lg);
-  color: var(--color-text-secondary);
+  color: var(--color-sidebar-text);
   transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
 }
 
 .rc-nav-item:hover {
-  background: var(--color-surface-alt);
-  color: var(--color-primary);
+  background: var(--color-sidebar-hover);
+  color: var(--color-sidebar-active-text);
 }
 
 .rc-nav-item[aria-current="page"] {
-  background: var(--color-primary-light);
-  color: var(--color-primary);
+  background: var(--color-sidebar-active-bg);
+  color: var(--color-sidebar-active-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-sidebar-active-text) 35%, transparent);
 }
 
 .rc-nav-item[aria-disabled="true"] {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: not-allowed;
+}
+
+/* ─────────────────────────────────────────────
+   Marqueurs de lecture par point coloré
+   Rouge : non envoyé | Orange : envoyé non lu | Vert : lu
+   ───────────────────────────────────────────── */
+.rc-msg-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  vertical-align: middle;
+  margin-left: 4px;
+}
+
+.rc-msg-dot--failed { background-color: var(--color-danger); }
+.rc-msg-dot--sent   { background-color: var(--color-warning); }
+.rc-msg-dot--read   { background-color: var(--color-success); }
+
+/* ─────────────────────────────────────────────
+   Toasts flottants en bas à droite
+   ───────────────────────────────────────────── */
+@keyframes rc-toast-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.rc-toast {
+  animation: rc-toast-in 0.22s ease-out forwards;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.rc-toast.is-leaving {
+  opacity: 0;
+  transform: translateY(8px);
 }

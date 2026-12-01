@@ -122,9 +122,9 @@ Détail complet dans `docs/CHARTE.md`.
 
 | Élément              | Valeur (mode clair)     | Valeur (mode sombre)  |
 |----------------------|-------------------------|-----------------------|
-| Accent principal     | `#0E7C8C`               | `#3FD0E0`             |
-| Fond primaire        | `#FFFFFF`               | `#0F1115`             |
-| Fond secondaire      | `#F1EFE8`               | `#1A1D23`             |
+| Accent principal     | `#00A8C6`               | `#22D3EE`             |
+| Fond primaire        | `#FFFFFF`               | `#151B1E`             |
+| Fond secondaire      | `#F4F6F7`               | `#0E1214`             |
 | Bulle envoyée        | accent + texte blanc    | accent + texte sombre |
 | Bulle reçue          | fond secondaire         | fond secondaire       |
 

@@ -27,3 +27,10 @@ def test_loader_present_sur_les_pages_auth(client):
 def test_loader_charge_le_script_utils(client):
     html = client.get(reverse("accounts:login")).content.decode()
     assert "js/utils.js" in html
+
+
+def test_login_affiche_le_lien_mot_de_passe_oublie(client):
+    """La page de connexion propose un lien vers la réinitialisation du mot de passe."""
+    html = client.get(reverse("accounts:login")).content.decode()
+    assert reverse("accounts:password_reset") in html
+    assert "Mot de passe oublié" in html

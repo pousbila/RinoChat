@@ -40,19 +40,20 @@ Les templates injectent uniquement des classes utilitaires Tailwind CSS ou des c
 
 | Variable CSS | Valeur hex | Usage |
 |--------------|-----------|-------|
-| `--color-bg` | `#F1EFE8` | Fond général de l'application |
+| `--color-bg` | `#F4F6F7` | Fond général neutre (zéro teinte bleue) |
 | `--color-surface` | `#FFFFFF` | Cartes, panneaux, bulles reçues |
-| `--color-surface-alt` | `#E8E6DF` | Fond secondaire (sidebar, inputs) |
-| `--color-primary` | `#0E7C8C` | Accent principal (boutons, anneau statut) |
-| `--color-primary-dark` | `#0A5F6D` | Hover / focus sur primaire |
-| `--color-primary-light` | `#E0F4F6` | Fond léger accent (badges, highlights) |
-| `--color-bubble-out` | `#0E7C8C` | Bulle message envoyé (fond) |
+| `--color-surface-alt` | `#EBEEF0` | Fond secondaire (inputs, états hover) |
+| `--color-primary` | `#00A8C6` | Accent principal Cyan pur (boutons, anneau statut) |
+| `--color-primary-dark` | `#0089A3` | Hover / focus sur primaire |
+| `--color-primary-light` | `#E0F9FD` | Fond léger accent (badges, conversation active) |
+| `--color-bubble-out` | `#00A8C6` | Bulle message envoyé (fond) |
 | `--color-bubble-out-text` | `#FFFFFF` | Texte bulle envoyée |
 | `--color-bubble-in` | `#FFFFFF` | Bulle message reçu (fond) |
-| `--color-bubble-in-text` | `#1A1A1A` | Texte bulle reçue |
-| `--color-text` | `#1A1A1A` | Texte principal |
-| `--color-text-secondary` | `#6B7280` | Texte secondaire, timestamps, placeholders |
-| `--color-border` | `#D1CFC8` | Séparateurs, bordures |
+| `--color-bubble-in-text` | `#111820` | Texte bulle reçue |
+| `--color-text` | `#111820` | Texte principal (fort contraste) |
+| `--color-text-secondary` | `#52606D` | Texte secondaire, timestamps, placeholders |
+| `--color-border` | `#D5DCE0` | Séparateurs, bordures nettes |
+| `--color-sidebar` | `#0A161A` | Rail latéral charbon neutre (fait ressortir le cyan) |
 | `--color-danger` | `#DC2626` | Erreurs, blocage, suppression |
 | `--color-warning` | `#D97706` | Avertissements |
 | `--color-info` | `#2563EB` | Liens, indicateurs d'information |
@@ -63,19 +64,19 @@ Les templates injectent uniquement des classes utilitaires Tailwind CSS ou des c
 
 | Variable CSS | Valeur hex | Usage |
 |--------------|-----------|-------|
-| `--color-bg` | `#0F1115` | Fond général |
-| `--color-surface` | `#1A1D23` | Cartes, panneaux |
-| `--color-surface-alt` | `#22262E` | Fond secondaire (sidebar, inputs) |
-| `--color-primary` | `#3FD0E0` | Accent principal |
-| `--color-primary-dark` | `#2BB8C8` | Hover / focus |
-| `--color-primary-light` | `#0E2F33` | Fond léger accent |
-| `--color-bubble-out` | `#3FD0E0` | Bulle message envoyé (fond) |
-| `--color-bubble-out-text` | `#0F1115` | Texte bulle envoyée |
-| `--color-bubble-in` | `#22262E` | Bulle message reçu (fond) |
-| `--color-bubble-in-text` | `#E5E7EB` | Texte bulle reçue |
-| `--color-text` | `#E5E7EB` | Texte principal |
-| `--color-text-secondary` | `#9CA3AF` | Texte secondaire |
-| `--color-border` | `#2E3340` | Séparateurs, bordures |
+| `--color-bg` | `#0E1214` | Fond général charbon neutre |
+| `--color-surface` | `#151B1E` | Cartes, panneaux |
+| `--color-surface-alt` | `#1D2529` | Fond secondaire (inputs, hover) |
+| `--color-primary` | `#22D3EE` | Accent principal Cyan pur |
+| `--color-primary-dark` | `#00A8C6` | Hover / focus |
+| `--color-primary-light` | `#0F2E36` | Fond léger accent |
+| `--color-bubble-out` | `#22D3EE` | Bulle message envoyé (fond) |
+| `--color-bubble-out-text` | `#0A161A` | Texte bulle envoyée |
+| `--color-bubble-in` | `#1D2529` | Bulle message reçu (fond) |
+| `--color-bubble-in-text` | `#F1F5F6` | Texte bulle reçue |
+| `--color-text` | `#F1F5F6` | Texte principal |
+| `--color-text-secondary` | `#94A3A8` | Texte secondaire |
+| `--color-border` | `#28343A` | Séparateurs, bordures |
 | `--color-danger` | `#EF4444` | Erreurs |
 | `--color-warning` | `#F59E0B` | Avertissements |
 | `--color-info` | `#3B82F6` | Liens |

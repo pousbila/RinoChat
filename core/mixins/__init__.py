@@ -1,1 +1,3 @@
-"""Reusable model and view mixins."""
+from .timestamped import TimestampedModel
+
+__all__ = ["TimestampedModel"]

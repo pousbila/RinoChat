@@ -1,13 +1,6 @@
-"""
-Package models de l'app accounts.
-
-Exporte tous les modèles publics pour permettre l'import simplifié :
-  from accounts.models import User, UserSettings
-
-L'ordre d'import respecte les dépendances :
-  User doit être défini avant UserSettings (FK user_id).
-"""
+"""Exporte tous les modèles de l'app accounts."""
 
 from .user import User
+from .user_settings import UserSettings
 
-__all__ = ["User"]
+__all__ = ["User", "UserSettings"]

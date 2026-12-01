@@ -1,121 +1,82 @@
-{% extends "base.html" %}
+{% extends "base_app.html" %}
 
-{% block title %}Profil{% endblock %}
+{% block title %}Mon Profil{% endblock %}
 
-{% block main_class %}container mx-auto p-4 max-w-4xl{% endblock %}
+{% block app_content %}
+<div class="flex-1 overflow-y-auto bg-bg p-4 md:p-8">
+  <div class="max-w-2xl mx-auto space-y-6">
+    <div class="flex items-center justify-between">
+      <h1 class="text-2xl font-bold text-text">Mon profil</h1>
+      <a href="{% url 'accounts:settings' %}" class="btn btn-ghost btn-sm text-primary hover:bg-primary-light">Paramètres</a>
+    </div>
 
-{% block content %}
-<div class="card bg-surface/95 backdrop-blur-md shadow-2xl shadow-primary/10 border border-border/30 animate-fade-in-up">
-  <div class="card-body">
-    <h2 class="card-title text-2xl bg-gradient-to-r from-primary to-primary-dark bg-clip-text text-transparent mb-6">Mon Profil</h2>
+    <div class="bg-surface border border-border rounded-2xl p-6 shadow-sm">
+      <form method="post" action="{% url 'accounts:profile' %}" enctype="multipart/form-data" class="space-y-6">
+        {% csrf_token %}
 
-    <form method="post" action="{% url 'accounts:profile' %}" enctype="multipart/form-data" class="space-y-6">
-      {% csrf_token %}
-
-      <!-- Avatar avec signature distinctive -->
-      <div class="flex flex-col sm:flex-row items-center sm:items-start space-y-4 sm:space-y-0 sm:space-x-6">
-        <div class="avatar">
-          <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-surface-alt border-2 border-border flex items-center justify-center overflow-hidden group hover:border-primary transition-colors duration-300 relative">
-            {% if user.avatar %}
-              <img src="{{ user.avatar.url }}" alt="{{ user.display_name }}" class="w-full h-full object-cover">
+        <div class="flex flex-col sm:flex-row items-center gap-5">
+          <div class="relative">
+            {% if profile_user.avatar_url %}
+              <img src="{{ profile_user.avatar_url }}" alt="{{ profile_user.display_name }}" class="w-20 h-20 rounded-full object-cover border-2 border-primary">
             {% else %}
-              <span class="text-3xl text-text-secondary font-nunito">{{ user.display_name|first|upper }}</span>
+              <div class="w-20 h-20 rounded-full bg-primary text-bubble-out-text flex items-center justify-center text-2xl font-bold tracking-tight">
+                {{ profile_user.initials }}
+              </div>
             {% endif %}
-            <!-- Anneau de présence -->
-            <div class="absolute -bottom-1 -right-1 w-6 h-6 bg-success rounded-full border-4 border-surface"></div>
+            <span class="absolute bottom-0.5 right-0.5 w-4 h-4 rounded-full bg-success border-2 border-surface"></span>
+          </div>
+          <div class="text-center sm:text-left">
+            <label class="btn btn-sm bg-surface-alt border border-border text-text hover:border-primary hover:bg-primary-light cursor-pointer">
+              Changer la photo
+              <input type="file" name="avatar" accept="image/jpeg,image/png" class="hidden">
+            </label>
+            <p class="text-xs text-text-secondary mt-2">JPEG ou PNG — 5 Mo maximum.</p>
+            {% if errors.file %}
+              <p class="text-xs text-danger mt-1">{{ errors.file|first }}</p>
+            {% endif %}
           </div>
         </div>
-        <div class="text-center sm:text-left">
-          <label class="btn btn-ghost bg-surface-alt/50 border-border/70 text-text hover:bg-surface-alt hover:border-primary transition-all duration-200">
-            Changer l'avatar
-            <input type="file" name="avatar" accept="image/*" class="hidden">
+
+        <div class="form-control">
+          <label class="label" for="display_name">
+            <span class="label-text text-text font-medium">Nom d'affichage</span>
           </label>
-          <p class="text-xs text-text-secondary mt-2">JPG, PNG ou GIF. Max 5 Mo.</p>
+          <input id="display_name" name="display_name" type="text" required minlength="2" maxlength="50"
+                 value="{{ profile_user.display_name }}"
+                 class="input input-bordered w-full bg-surface-alt border-border text-text focus:border-primary focus:bg-surface rounded-xl">
+          {% if errors.display_name %}
+            <span class="text-xs text-danger mt-1">{{ errors.display_name|first }}</span>
+          {% endif %}
         </div>
-      </div>
 
-      <!-- Display Name -->
-      <div class="form-control">
-        <label class="label" for="display_name">
-          <span class="label-text text-text font-medium">Nom d'affichage</span>
-        </label>
-        <input
-          class="input input-bordered w-full bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-xl"
-          type="text"
-          id="display_name"
-          name="display_name"
-          value="{{ user.display_name }}"
-          minlength="2"
-          maxlength="50"
-          required
-        >
-      </div>
+        <div class="form-control">
+          <label class="label" for="email">
+            <span class="label-text text-text font-medium">Email (non modifiable en V1)</span>
+          </label>
+          <input id="email" type="email" value="{{ profile_user.email }}" disabled
+                 class="input input-bordered w-full bg-surface-alt border-border text-text-secondary rounded-xl opacity-75">
+        </div>
 
-      <!-- Bio -->
-      <div class="form-control">
-        <label class="label" for="bio">
-          <span class="label-text text-text font-medium">Bio</span>
-        </label>
-        <textarea
-          class="textarea textarea-bordered w-full bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-xl h-24"
-          id="bio"
-          name="bio"
-          maxlength="139"
-          placeholder="Parlez-nous de vous..."
-        >{{ user.bio|default:'' }}</textarea>
-        <label class="label">
-          <span class="label-text-alt text-text-secondary">Max 139 caractères</span>
-        </label>
-      </div>
+        <div class="form-control">
+          <label class="label" for="bio">
+            <span class="label-text text-text font-medium">Bio / statut personnel</span>
+            <span class="label-text-alt text-text-secondary">139 car. max</span>
+          </label>
+          <textarea id="bio" name="bio" rows="3" maxlength="139"
+                    placeholder="Parlez un peu de vous..."
+                    class="textarea textarea-bordered w-full bg-surface-alt border-border text-text focus:border-primary focus:bg-surface rounded-xl">{{ profile_user.bio|default:'' }}</textarea>
+          {% if errors.bio %}
+            <span class="text-xs text-danger mt-1">{{ errors.bio|first }}</span>
+          {% endif %}
+        </div>
 
-      <!-- Email (read-only) -->
-      <div class="form-control">
-        <label class="label" for="email">
-          <span class="label-text text-text font-medium">Adresse email</span>
-        </label>
-        <input
-          class="input input-bordered w-full bg-surface-alt/30 border-border/50 text-text opacity-60 cursor-not-allowed"
-          type="email"
-          id="email"
-          name="email"
-          value="{{ user.email }}"
-          disabled
-        >
-        <label class="label">
-          <span class="label-text-alt text-text-secondary">L'email ne peut pas être modifié</span>
-        </label>
-      </div>
-
-      <div class="flex flex-col sm:flex-row justify-end space-y-3 sm:space-y-0 sm:space-x-4 pt-4 border-t border-border/30">
-        <a href="{% url 'accounts:settings' %}" class="btn btn-ghost text-text hover:bg-surface-alt/80 rounded-xl px-6 hover:shadow-md hover:shadow-primary/10 transition-all duration-200">
-          Paramètres
-        </a>
-        <button type="submit" class="btn btn-primary bg-gradient-to-r from-primary to-primary-dark text-white border-none rounded-xl px-8 shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-105 active:scale-95 transition-all duration-200">
-          Enregistrer
-        </button>
-      </div>
-    </form>
+        <div class="flex justify-end">
+          <button type="submit" class="btn bg-primary hover:bg-primary-dark text-bubble-out-text border-none rounded-full px-6">
+            Enregistrer le profil
+          </button>
+        </div>
+      </form>
+    </div>
   </div>
 </div>
-
-<style>
-@keyframes fade-in-up {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-fade-in-up {
-  animation: fade-in-up 0.5s ease-out forwards;
-}
-
-.font-nunito {
-  font-family: 'Nunito', sans-serif;
-}
-</style>
 {% endblock %}

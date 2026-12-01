@@ -3,7 +3,13 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from accounts.models import User
+from accounts.models import User, UserSettings
+
+
+@admin.register(UserSettings)
+class UserSettingsAdmin(admin.ModelAdmin):
+    list_display = ("user", "theme", "font_family", "notify_direct", "privacy_last_seen", "updated_at")
+    search_fields = ("user__email", "user__display_name")
 
 
 @admin.register(User)

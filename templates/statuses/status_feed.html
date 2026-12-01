@@ -1,63 +1,454 @@
-{# Status feed bandeau horizontal #}
-<div class="bg-surface/95 backdrop-blur-md border-b border-border/30 p-4 overflow-x-auto">
-  <div class="flex space-x-4 min-w-max">
-    <!-- Bouton pour créer un statut -->
-    <button class="flex flex-col items-center space-y-1 group">
-      <div class="w-16 h-16 rounded-full border-2 border-dashed border-border/70 flex items-center justify-center group-hover:border-primary group-hover:shadow-lg group-hover:shadow-primary/20 transition-all duration-300">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-text-secondary group-hover:text-primary transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+{% extends "base_app.html" %}
+{% load static %}
+
+{% block title %}Statuts 24h{% endblock %}
+
+{% block app_content %}
+  <!-- Panneau gauche façon WhatsApp Web : Mon statut + Mises à jour récentes -->
+  <section class="w-full md:w-80 shrink-0 bg-surface md:border-r border-border flex flex-col min-h-0" aria-label="Liste des statuts">
+    <div class="p-4 border-b border-border flex items-center justify-between">
+      <h1 class="text-xl font-bold text-text tracking-tight">Statuts</h1>
+      <button type="button" onclick="document.getElementById('publish-status-modal').showModal()"
+              class="btn btn-ghost btn-circle btn-sm text-primary hover:bg-primary-light" aria-label="Publier un statut" title="Publier un statut">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
         </svg>
-      </div>
-      <span class="text-xs text-text-secondary group-hover:text-primary transition-colors">Mon statut</span>
-    </button>
-
-    <!-- Statuts des contacts -->
-    {% for status in statuses %}
-      <button onclick="window.location.href='{% url 'statuses:view' status.id %}'" class="flex flex-col items-center space-y-1 group">
-        <div class="w-16 h-16 rounded-full border-2 border-border flex items-center justify-center overflow-hidden group-hover:border-primary group-hover:shadow-lg group-hover:shadow-primary/20 transition-all duration-300 relative">
-          {% if status.type == 'image' %}
-            <img src="{{ status.image.url }}" alt="{{ status.user.display_name }}" class="w-full h-full object-cover">
-          {% elif status.type == 'text' %}
-            <span class="text-xs text-text px-2 text-center font-nunito">{{ status.content|truncatechars:20 }}</span>
-          {% else %}
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          {% endif %}
-          <!-- Indicateur de vu avec animation -->
-          <div class="absolute -bottom-1 -right-1 w-4 h-4 bg-gradient-to-br from-primary to-primary-dark rounded-full border-2 border-surface animate-pulse-glow"></div>
-        </div>
-        <span class="text-xs text-text-secondary group-hover:text-primary transition-colors">{{ status.user.display_name }}</span>
       </button>
-    {% empty %}
-      <div class="flex flex-col items-center space-y-1">
-        <div class="w-16 h-16 rounded-full border-2 border-dashed border-border/50 flex items-center justify-center opacity-30">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-          </svg>
-        </div>
-        <span class="text-xs text-text-secondary">Aucun statut</span>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-3 space-y-4">
+      <!-- Mon statut -->
+      <div class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-surface-alt transition">
+        <button type="button"
+                onclick="{% if my_statuses %}window.RinoStatusViewer.openByUser('{{ request.user.id }}'){% else %}document.getElementById('publish-status-modal').showModal(){% endif %}"
+                class="flex items-center gap-3 flex-1 min-w-0 text-left">
+          <div class="relative shrink-0">
+            <div class="w-12 h-12 rounded-full p-0.5 {% if my_statuses %}ring-2 ring-primary{% else %}ring-2 ring-border{% endif %}">
+              {% if request.user.avatar_url %}
+                <img src="{{ request.user.avatar_url }}" alt="{{ request.user.display_name }}" class="w-full h-full rounded-full object-cover">
+              {% else %}
+                <span class="w-full h-full rounded-full bg-primary text-bubble-out-text flex items-center justify-center text-sm font-semibold">
+                  {{ request.user.initials }}
+                </span>
+              {% endif %}
+            </div>
+            {% if not my_statuses %}
+              <span class="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-primary text-bubble-out-text border-2 border-surface flex items-center justify-center text-xs font-bold">+</span>
+            {% endif %}
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="font-semibold text-text text-sm truncate">Mon statut</p>
+            <p class="text-xs text-text-secondary truncate">
+              {% if my_statuses %}
+                {{ my_statuses|length }} statut(s) actif(s) · cliquer pour voir
+              {% else %}
+                Cliquez pour ajouter un statut
+              {% endif %}
+            </p>
+          </div>
+        </button>
+        <button type="button" onclick="document.getElementById('publish-status-modal').showModal()"
+                class="btn btn-xs bg-primary-light text-primary border-none rounded-full" title="Ajouter un statut">
+          + Ajouter
+        </button>
       </div>
-    {% endfor %}
+
+      <!-- Mises à jour des contacts -->
+      <div>
+        <p class="px-2 text-xs font-semibold uppercase tracking-wide text-text-secondary mb-2">Mises à jour récentes</p>
+        <div class="space-y-1">
+          {% for grp in contact_groups %}
+            <button type="button"
+                    onclick="window.RinoStatusViewer.openByUser('{{ grp.user.id }}')"
+                    class="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-surface-alt text-left transition">
+              <div class="w-12 h-12 rounded-full p-0.5 shrink-0 {% if grp.has_unviewed %}ring-2 ring-primary{% else %}ring-2 ring-border{% endif %}">
+                {% if grp.user.avatar_url %}
+                  <img src="{{ grp.user.avatar_url }}" alt="{{ grp.user.display_name }}" class="w-full h-full rounded-full object-cover">
+                {% else %}
+                  <span class="w-full h-full rounded-full bg-primary text-bubble-out-text flex items-center justify-center text-sm font-semibold">
+                    {{ grp.user.initials }}
+                  </span>
+                {% endif %}
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="font-semibold text-text text-sm truncate">{{ grp.user.display_name }}</p>
+                  <span class="text-[11px] text-text-secondary shrink-0">{{ grp.latest.created_at|date:"H:i" }}</span>
+                </div>
+                <p class="text-xs text-text-secondary truncate">
+                  {{ grp.count }} statut(s) · {% if grp.has_unviewed %}<span class="text-primary font-medium">Nouveau</span>{% else %}Vu{% endif %}
+                </p>
+              </div>
+            </button>
+          {% empty %}
+            <p class="px-2 py-6 text-sm text-text-secondary text-center">Aucun statut actif chez vos contacts.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Panneau droit d'attente (style WhatsApp Web) -->
+  <section class="hidden md:flex flex-1 flex-col items-center justify-center bg-bg p-8 text-center space-y-4">
+    <div class="w-20 h-20 rounded-full bg-primary-light text-primary flex items-center justify-center">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6">
+        <circle cx="12" cy="12" r="9" stroke-dasharray="4 3"/>
+        <circle cx="12" cy="12" r="3.5"/>
+      </svg>
+    </div>
+    <h2 class="text-xl font-bold text-text">Partagez vos moments pendant 24h</h2>
+    <p class="text-sm text-text-secondary max-w-sm">
+      Cliquez sur un contact à gauche pour lancer la visionneuse plein écran façon WhatsApp, ou publiez un nouveau statut texte/média.
+    </p>
+    <button type="button" onclick="document.getElementById('publish-status-modal').showModal()"
+            class="btn btn-sm bg-primary hover:bg-primary-dark text-bubble-out-text border-none rounded-full px-6">
+      Publier un statut
+    </button>
+  </section>
+
+  <!-- Modal Publier un statut (Texte avec fond coloré ou Image/Vidéo) -->
+  <dialog id="publish-status-modal" class="modal">
+    <div class="modal-box bg-surface border border-border rounded-2xl space-y-4">
+      <h3 class="font-bold text-lg text-text">Publier un statut (24h)</h3>
+      <form method="post" action="{% url 'statuses:status-feed' %}" enctype="multipart/form-data" class="space-y-4">
+        {% csrf_token %}
+        <div class="flex gap-2">
+          <button type="button" id="tab-st-text" class="btn btn-sm flex-1 bg-primary text-bubble-out-text border-none rounded-xl">Texte</button>
+          <button type="button" id="tab-st-media" class="btn btn-sm flex-1 bg-surface-alt text-text border-border rounded-xl">Image / Vidéo</button>
+        </div>
+        <input type="hidden" id="status-type-input" name="type" value="text">
+        <input type="hidden" id="status-bg-input" name="background_color" value="#00A8C6">
+
+        <!-- Aperçu texte sur fond coloré -->
+        <div id="status-text-box" class="rounded-2xl p-6 min-h-[160px] flex items-center justify-center transition-colors" style="background-color: var(--color-primary);">
+          <textarea name="content" id="status-content-input" rows="3" maxlength="700"
+                    placeholder="Écrivez votre statut..."
+                    class="w-full bg-transparent text-white placeholder:text-white/75 text-center text-lg font-semibold focus:outline-none resize-none"></textarea>
+        </div>
+
+        <!-- Sélecteur de couleur de fond (statut texte) -->
+        <div id="status-color-picker" class="flex items-center justify-center gap-2.5">
+          <button type="button" data-bg="#00A8C6" class="w-7 h-7 rounded-full ring-2 ring-offset-2 ring-primary" style="background:#00A8C6" aria-label="Cyan"></button>
+          <button type="button" data-bg="#0089A3" class="w-7 h-7 rounded-full" style="background:#0089A3" aria-label="Cyan profond"></button>
+          <button type="button" data-bg="#0A161A" class="w-7 h-7 rounded-full" style="background:#0A161A" aria-label="Charbon"></button>
+          <button type="button" data-bg="#3730A3" class="w-7 h-7 rounded-full" style="background:#3730A3" aria-label="Indigo"></button>
+          <button type="button" data-bg="#BE123C" class="w-7 h-7 rounded-full" style="background:#BE123C" aria-label="Corail"></button>
+          <button type="button" data-bg="#0F766E" class="w-7 h-7 rounded-full" style="background:#0F766E" aria-label="Émeraude"></button>
+        </div>
+
+        <!-- Upload média (masqué par défaut en mode texte) -->
+        <div id="status-media-box" class="hidden space-y-3">
+          <label class="flex flex-col items-center justify-center border-2 border-dashed border-border rounded-2xl p-6 cursor-pointer hover:border-primary bg-surface-alt">
+            <span class="text-sm font-medium text-text">Choisir une image (≤ 10 Mo) ou vidéo (≤ 50 Mo)</span>
+            <span id="status-file-name" class="text-xs text-text-secondary mt-1">JPEG, PNG, WebP, MP4, WebM</span>
+            <input type="file" id="status-media-input" name="media" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" class="hidden">
+          </label>
+        </div>
+
+        <div class="modal-action">
+          <button type="button" onclick="document.getElementById('publish-status-modal').close()" class="btn btn-sm btn-ghost text-text-secondary">Annuler</button>
+          <button type="submit" class="btn btn-sm bg-primary hover:bg-primary-dark text-bubble-out-text border-none rounded-full px-6">Publier</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Visionneuse Plein Écran façon WhatsApp -->
+  <div id="rc-status-viewer" class="fixed inset-0 z-50 hidden flex-col bg-black/95 text-white select-none" role="dialog" aria-modal="true" aria-label="Visionneuse de statut">
+    <!-- Barres de progression en haut -->
+    <div id="sv-bars" class="flex gap-1.5 px-4 pt-3 max-w-lg w-full mx-auto"></div>
+
+    <!-- Header contact + fermer -->
+    <div class="flex items-center justify-between px-4 py-3 max-w-lg w-full mx-auto">
+      <div class="flex items-center gap-3 min-w-0">
+        <div id="sv-avatar" class="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-semibold text-sm shrink-0 overflow-hidden"></div>
+        <div class="min-w-0">
+          <p id="sv-name" class="font-semibold text-sm truncate"></p>
+          <p id="sv-time" class="text-xs text-white/70"></p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1">
+        <button type="button" id="sv-pause-btn" class="btn btn-ghost btn-circle btn-sm text-white" aria-label="Pause / Lecture">⏸</button>
+        <button type="button" id="sv-close-btn" class="btn btn-ghost btn-circle btn-sm text-white" aria-label="Fermer">✕</button>
+      </div>
+    </div>
+
+    <!-- Zone centrale + navigation gauche/droite -->
+    <div class="flex-1 relative flex items-center justify-center px-4 pb-6 overflow-hidden">
+      <button type="button" id="sv-prev-btn" class="absolute left-3 md:left-8 z-20 btn btn-circle btn-sm bg-white/15 hover:bg-white/25 border-none text-white" aria-label="Statut précédent">‹</button>
+
+      <div id="sv-stage" class="relative w-full max-w-md h-[72vh] rounded-3xl overflow-hidden shadow-2xl flex flex-col items-center justify-center p-8 text-center">
+        <!-- Zones tactiles gauche/droite -->
+        <div id="sv-tap-left" class="absolute inset-y-0 left-0 w-1/3 z-10 cursor-pointer"></div>
+        <div id="sv-tap-right" class="absolute inset-y-0 right-0 w-2/3 z-10 cursor-pointer"></div>
+        <div id="sv-content" class="relative z-0 w-full h-full flex flex-col items-center justify-center"></div>
+      </div>
+
+      <button type="button" id="sv-next-btn" class="absolute right-3 md:right-8 z-20 btn btn-circle btn-sm bg-white/15 hover:bg-white/25 border-none text-white" aria-label="Statut suivant">›</button>
+    </div>
+
+    <!-- Pied de visionneuse : compteur & liste des vues (auteur uniquement) -->
+    <div id="sv-footer" class="hidden pb-5 text-center relative">
+      <button type="button" id="sv-views-toggle" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-medium">
+        👁 <span id="sv-views-count">0</span> vue(s)
+      </button>
+      <div id="sv-views-drawer" class="hidden mt-3 max-w-sm mx-auto bg-black/80 border border-white/15 rounded-2xl p-3 text-left max-h-40 overflow-y-auto space-y-2"></div>
+    </div>
   </div>
-</div>
 
-<style>
-@keyframes pulse-glow {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(14, 124, 140, 0.4);
+  {{ viewer_groups|json_script:"rc-status-groups-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  "use strict";
+
+  // ── Modal de publication (Texte / Média + choix couleur de fond) ──
+  var tabText = document.getElementById("tab-st-text");
+  var tabMedia = document.getElementById("tab-st-media");
+  var typeInput = document.getElementById("status-type-input");
+  var bgInput = document.getElementById("status-bg-input");
+  var textBox = document.getElementById("status-text-box");
+  var colorPicker = document.getElementById("status-color-picker");
+  var mediaBox = document.getElementById("status-media-box");
+  var mediaInput = document.getElementById("status-media-input");
+  var fileNameEl = document.getElementById("status-file-name");
+
+  if (tabText && tabMedia) {
+    tabText.addEventListener("click", function () {
+      typeInput.value = "text";
+      textBox.classList.remove("hidden");
+      colorPicker.classList.remove("hidden");
+      mediaBox.classList.add("hidden");
+      tabText.className = "btn btn-sm flex-1 bg-primary text-bubble-out-text border-none rounded-xl";
+      tabMedia.className = "btn btn-sm flex-1 bg-surface-alt text-text border-border rounded-xl";
+    });
+    tabMedia.addEventListener("click", function () {
+      typeInput.value = "image";
+      textBox.classList.add("hidden");
+      colorPicker.classList.add("hidden");
+      mediaBox.classList.remove("hidden");
+      tabMedia.className = "btn btn-sm flex-1 bg-primary text-bubble-out-text border-none rounded-xl";
+      tabText.className = "btn btn-sm flex-1 bg-surface-alt text-text border-border rounded-xl";
+    });
   }
-  50% {
-    box-shadow: 0 0 0 8px rgba(14, 124, 140, 0);
+
+  if (colorPicker) {
+    colorPicker.querySelectorAll("[data-bg]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var col = btn.getAttribute("data-bg");
+        bgInput.value = col;
+        textBox.style.backgroundColor = col;
+        colorPicker.querySelectorAll("[data-bg]").forEach(function (b) {
+          b.classList.remove("ring-2", "ring-offset-2", "ring-primary");
+        });
+        btn.classList.add("ring-2", "ring-offset-2", "ring-primary");
+      });
+    });
   }
-}
 
-.animate-pulse-glow {
-  animation: pulse-glow 2s infinite;
-}
+  if (mediaInput) {
+    mediaInput.addEventListener("change", function () {
+      var f = mediaInput.files && mediaInput.files[0];
+      if (!f) return;
+      fileNameEl.textContent = f.name;
+      typeInput.value = f.type && f.type.indexOf("video/") === 0 ? "video" : "image";
+    });
+  }
 
-.font-nunito {
-  font-family: 'Nunito', sans-serif;
-}
-</style>
+  // ── Visionneuse plein écran façon WhatsApp ──
+  var dataEl = document.getElementById("rc-status-groups-data");
+  var groups = dataEl ? JSON.parse(dataEl.textContent || "[]") : [];
+  var viewer = document.getElementById("rc-status-viewer");
+  var barsEl = document.getElementById("sv-bars");
+  var avatarEl = document.getElementById("sv-avatar");
+  var nameEl = document.getElementById("sv-name");
+  var timeEl = document.getElementById("sv-time");
+  var stageEl = document.getElementById("sv-stage");
+  var contentEl = document.getElementById("sv-content");
+  var footerEl = document.getElementById("sv-footer");
+  var viewsCountEl = document.getElementById("sv-views-count");
+  var viewsDrawerEl = document.getElementById("sv-views-drawer");
+  var pauseBtn = document.getElementById("sv-pause-btn");
+
+  var gIdx = 0;
+  var sIdx = 0;
+  var paused = false;
+  var timer = null;
+  var progress = 0;
+  var DURATION_MS = 5000;
+  var TICK_MS = 50;
+
+  function getCookie(name) {
+    var m = document.cookie.match("(^|;)\\s*" + name + "\\s*=\\s*([^;]+)");
+    return m ? decodeURIComponent(m.pop()) : "";
+  }
+
+  function recordView(storyId) {
+    fetch("/api/statuses/" + storyId + "/view/", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-CSRFToken": getCookie("csrftoken") },
+    }).catch(function () {});
+  }
+
+  function stopTimer() {
+    if (timer) { window.clearInterval(timer); timer = null; }
+  }
+
+  function closeViewer() {
+    stopTimer();
+    viewer.classList.add("hidden");
+    viewer.classList.remove("flex");
+    viewsDrawerEl.classList.add("hidden");
+  }
+
+  function renderStory() {
+    stopTimer();
+    if (gIdx < 0 || gIdx >= groups.length) { closeViewer(); return; }
+    var grp = groups[gIdx];
+    if (sIdx < 0 || sIdx >= grp.stories.length) { closeViewer(); return; }
+    var st = grp.stories[sIdx];
+
+    // Avatar + header
+    avatarEl.innerHTML = grp.avatar_url
+      ? '<img src="' + grp.avatar_url + '" class="w-full h-full object-cover" alt="">'
+      : grp.initials;
+    nameEl.textContent = grp.display_name;
+    timeEl.textContent = st.created_at;
+
+    // Barres de progression
+    barsEl.innerHTML = "";
+    grp.stories.forEach(function (_, idx) {
+      var track = document.createElement("div");
+      track.className = "h-1 flex-1 rounded-full bg-white/25 overflow-hidden";
+      var fill = document.createElement("div");
+      fill.className = "h-full bg-white transition-all duration-75";
+      fill.style.width = idx < sIdx ? "100%" : "0%";
+      if (idx === sIdx) fill.id = "sv-active-bar";
+      track.appendChild(fill);
+      barsEl.appendChild(track);
+    });
+
+    // Contenu (Texte sur fond coloré / Image / Vidéo)
+    contentEl.innerHTML = "";
+    if (st.type === "image" && st.media_url) {
+      stageEl.style.background = "#0A161A";
+      var img = document.createElement("img");
+      img.src = st.media_url;
+      img.className = "max-h-full max-w-full rounded-2xl object-contain";
+      contentEl.appendChild(img);
+      if (st.content) {
+        var cap = document.createElement("p");
+        cap.className = "mt-4 text-sm text-white/90";
+        cap.textContent = st.content;
+        contentEl.appendChild(cap);
+      }
+    } else if (st.type === "video" && st.media_url) {
+      stageEl.style.background = "#0A161A";
+      var vid = document.createElement("video");
+      vid.src = st.media_url;
+      vid.controls = true;
+      vid.autoplay = true;
+      vid.className = "max-h-full max-w-full rounded-2xl";
+      contentEl.appendChild(vid);
+    } else {
+      stageEl.style.background = st.background_color || "#00A8C6";
+      var p = document.createElement("p");
+      p.className = "text-2xl font-bold leading-snug text-white whitespace-pre-wrap break-words";
+      p.textContent = st.content;
+      contentEl.appendChild(p);
+    }
+
+    // Vues (uniquement pour ses propres statuts)
+    viewsDrawerEl.classList.add("hidden");
+    if (st.is_mine) {
+      footerEl.classList.remove("hidden");
+      viewsCountEl.textContent = st.views_count || 0;
+      viewsDrawerEl.innerHTML = (st.viewers && st.viewers.length)
+        ? st.viewers.map(function (v) {
+            return '<div class="flex items-center justify-between text-xs"><span>' + v.name + '</span><span class="text-white/60">' + v.viewed_at + "</span></div>";
+          }).join("")
+        : '<p class="text-xs text-white/60 text-center">Aucune vue pour le moment.</p>';
+    } else {
+      footerEl.classList.add("hidden");
+      recordView(st.id);
+    }
+
+    // Démarrer la progression automatique
+    progress = 0;
+    paused = false;
+    pauseBtn.textContent = "⏸";
+    timer = window.setInterval(function () {
+      if (paused) return;
+      progress += (TICK_MS / DURATION_MS) * 100;
+      var bar = document.getElementById("sv-active-bar");
+      if (bar) bar.style.width = Math.min(progress, 100) + "%";
+      if (progress >= 100) nextStory();
+    }, TICK_MS);
+  }
+
+  function nextStory() {
+    var grp = groups[gIdx];
+    if (grp && sIdx + 1 < grp.stories.length) {
+      sIdx += 1;
+      renderStory();
+    } else if (gIdx + 1 < groups.length) {
+      gIdx += 1;
+      sIdx = 0;
+      renderStory();
+    } else {
+      closeViewer();
+    }
+  }
+
+  function prevStory() {
+    if (sIdx > 0) {
+      sIdx -= 1;
+      renderStory();
+    } else if (gIdx > 0) {
+      gIdx -= 1;
+      sIdx = groups[gIdx].stories.length - 1;
+      renderStory();
+    }
+  }
+
+  function openByUser(userId) {
+    var idx = groups.findIndex(function (g) { return g.user_id === userId; });
+    if (idx === -1) return;
+    gIdx = idx;
+    sIdx = 0;
+    viewer.classList.remove("hidden");
+    viewer.classList.add("flex");
+    renderStory();
+  }
+
+  document.getElementById("sv-close-btn").addEventListener("click", closeViewer);
+  document.getElementById("sv-next-btn").addEventListener("click", nextStory);
+  document.getElementById("sv-prev-btn").addEventListener("click", prevStory);
+  document.getElementById("sv-tap-right").addEventListener("click", nextStory);
+  document.getElementById("sv-tap-left").addEventListener("click", prevStory);
+  pauseBtn.addEventListener("click", function () {
+    paused = !paused;
+    pauseBtn.textContent = paused ? "▶" : "⏸";
+  });
+  document.getElementById("sv-views-toggle").addEventListener("click", function () {
+    paused = true;
+    pauseBtn.textContent = "▶";
+    viewsDrawerEl.classList.toggle("hidden");
+  });
+  document.addEventListener("keydown", function (e) {
+    if (viewer.classList.contains("hidden")) return;
+    if (e.key === "Escape") closeViewer();
+    if (e.key === "ArrowRight") nextStory();
+    if (e.key === "ArrowLeft") prevStory();
+  });
+
+  window.RinoStatusViewer = { openByUser: openByUser, close: closeViewer };
+
+  var initialUser = "{{ open_user_id|escapejs }}";
+  if (initialUser) openByUser(initialUser);
+})();
+</script>
+{% endblock %}

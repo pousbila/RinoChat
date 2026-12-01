@@ -1,121 +1,84 @@
-{% extends "base.html" %}
+{% extends "base_app.html" %}
 
 {% block title %}Communautés{% endblock %}
 
-{% block main_class %}container mx-auto p-4 max-w-6xl{% endblock %}
-
-{% block content %}
-<div class="space-y-6">
-  <!-- Header -->
-  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 animate-fade-in-up">
-    <h1 class="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-primary to-primary-dark bg-clip-text text-transparent">Communautés</h1>
-    <a href="{% url 'communities:create' %}" class="btn btn-primary bg-gradient-to-r from-primary to-primary-dark text-white border-none shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-105 active:scale-95 transition-all duration-200 w-full sm:w-auto">
-      Créer une communauté
-    </a>
-  </div>
-
-  <!-- Recherche et filtres avec glassmorphism -->
-  <div class="card bg-surface/95 backdrop-blur-md shadow-xl shadow-primary/10 border border-border/30 animate-fade-in-up" style="animation-delay: 0.1s">
-    <div class="card-body">
-      <div class="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-4">
-        <div class="flex-1 relative">
-          <input
-            type="text"
-            placeholder="Rechercher une communauté..."
-            class="input input-bordered w-full bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-xl pl-10"
-          >
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-text-secondary absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-        </div>
-        <select class="select select-bordered w-full sm:w-auto bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-xl">
-          <option value="">Toutes les catégories</option>
-          <option value="tech">Technologie</option>
-          <option value="gaming">Jeux vidéo</option>
-          <option value="art">Art</option>
-          <option value="music">Musique</option>
-          <option value="sports">Sport</option>
+{% block app_content %}
+<div class="flex-1 overflow-y-auto bg-bg p-4 md:p-8">
+  <div class="max-w-5xl mx-auto space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <h1 class="text-2xl font-bold text-text">Communautés</h1>
+      <form method="get" action="{% url 'communities:community-page' %}" class="flex flex-wrap gap-2" data-no-loader>
+        <input type="text" name="q" value="{{ search_query }}" placeholder="Rechercher..."
+               class="input input-sm input-bordered bg-surface border-border text-text rounded-full">
+        <select name="category" class="select select-sm select-bordered bg-surface border-border text-text rounded-full">
+          <option value="">Toutes catégories</option>
+          {% for val, label in categories %}
+            <option value="{{ val }}" {% if selected_category == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
         </select>
-      </div>
+        <button type="submit" class="btn btn-sm bg-primary hover:bg-primary-dark text-bubble-out-text border-none rounded-full">Filtrer</button>
+      </form>
+    </div>
+
+    <!-- Formulaire création -->
+    <div class="bg-surface border border-border rounded-2xl p-6 shadow-sm">
+      <h2 class="text-lg font-semibold text-text mb-4">Créer une communauté</h2>
+      <form method="post" action="{% url 'communities:community-page' %}" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create">
+        <input name="name" type="text" required maxlength="100" placeholder="Nom de la communauté"
+               class="input input-bordered bg-surface-alt border-border text-text rounded-xl">
+        <div class="flex gap-2">
+          <select name="category" class="select select-bordered flex-1 bg-surface-alt border-border text-text rounded-xl">
+            {% for val, label in categories %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+          </select>
+          <select name="visibility" class="select select-bordered flex-1 bg-surface-alt border-border text-text rounded-xl">
+            {% for val, label in visibilities %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <textarea name="description" required maxlength="500" rows="2" placeholder="Description (500 car. max)"
+                  class="textarea textarea-bordered md:col-span-2 bg-surface-alt border-border text-text rounded-xl"></textarea>
+        <div class="md:col-span-2 flex justify-end">
+          <button type="submit" class="btn btn-sm bg-primary hover:bg-primary-dark text-bubble-out-text border-none rounded-full px-6">Créer</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Découverte -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {% for comm in communities %}
+        <div class="bg-surface border border-border rounded-2xl p-5 shadow-sm flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-bold text-text text-lg">{{ comm.name }}</h3>
+              <span class="badge bg-primary-light text-primary border-none text-xs">{{ comm.get_category_display }}</span>
+            </div>
+            <p class="text-sm text-text-secondary mt-2">{{ comm.description }}</p>
+            <p class="text-xs text-text-secondary mt-3">
+              {{ comm.active_members_count }} membre(s) · {{ comm.get_visibility_display }}
+            </p>
+          </div>
+          <div class="flex justify-end">
+            {% if comm.user_membership_status == 'active' %}
+              <a href="{% url 'chat-home' %}?c={{ comm.conversation_id }}" class="btn btn-sm bg-primary-light text-primary border-none rounded-full">Ouvrir le canal →</a>
+            {% elif comm.user_membership_status == 'pending' %}
+              <span class="badge badge-outline text-text-secondary">Demande en attente</span>
+            {% else %}
+              <form method="post" action="{% url 'communities:community-page' %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="join">
+                <input type="hidden" name="community_id" value="{{ comm.id }}">
+                <button type="submit" class="btn btn-sm bg-primary hover:bg-primary-dark text-bubble-out-text border-none rounded-full">
+                  {% if comm.visibility == 'private' %}Demander l'accès{% else %}Rejoindre{% endif %}
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      {% empty %}
+        <p class="md:col-span-2 text-center text-text-secondary py-10">Aucune communauté trouvée.</p>
+      {% endfor %}
     </div>
   </div>
-
-  <!-- Liste des communautés -->
-  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-    {% for community in communities %}
-      <div class="card bg-surface/95 backdrop-blur-md shadow-xl shadow-primary/10 border border-border/30 hover:shadow-2xl hover:shadow-primary/20 hover:-translate-y-1 transition-all duration-300 group animate-fade-in-up" style="animation-delay: {{ forloop.counter0|add:2 }}0.1s">
-        <div class="card-body">
-          <div class="flex items-start space-x-4">
-            <div class="avatar">
-              <div class="w-16 h-16 rounded-xl border-2 border-border group-hover:border-primary transition-colors duration-300 flex items-center justify-center">
-                {% if community.avatar %}
-                  <img src="{{ community.avatar.url }}" alt="{{ community.name }}" class="w-full h-full object-cover rounded-xl">
-                {% else %}
-                  <span class="text-2xl text-text-secondary font-nunito">{{ community.name|first|upper }}</span>
-                {% endif %}
-              </div>
-            </div>
-            <div class="flex-1">
-              <h3 class="card-title text-text">{{ community.name }}</h3>
-              <p class="text-sm text-text-secondary line-clamp-2">{{ community.description }}</p>
-            </div>
-          </div>
-          <div class="flex justify-between items-center mt-4">
-            <div class="text-sm text-text-secondary">
-              <span>{{ community.member_count }} membres</span>
-            </div>
-            <a href="{% url 'communities:detail' community.id %}" class="btn btn-primary bg-gradient-to-r from-primary to-primary-dark text-white border-none btn-sm shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-105 active:scale-95 transition-all duration-200">
-              Rejoindre
-            </a>
-          </div>
-        </div>
-      </div>
-    {% empty %}
-      <div class="col-span-full text-center text-text-secondary py-12">
-        <div class="w-24 h-24 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center shadow-lg shadow-primary/30 animate-pulse-glow">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-          </svg>
-        </div>
-        <h2 class="text-xl font-semibold mb-2 bg-gradient-to-r from-primary to-primary-dark bg-clip-text text-transparent">Aucune communauté</h2>
-        <p>Créez la première communauté ou rejoignez-en une !</p>
-      </div>
-    {% endfor %}
-  </div>
 </div>
-
-<style>
-@keyframes fade-in-up {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes pulse-glow {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(14, 124, 140, 0.4);
-  }
-  50% {
-    box-shadow: 0 0 0 12px rgba(14, 124, 140, 0);
-  }
-}
-
-.animate-fade-in-up {
-  animation: fade-in-up 0.5s ease-out forwards;
-  opacity: 0;
-}
-
-.animate-pulse-glow {
-  animation: pulse-glow 2s infinite;
-}
-
-.font-nunito {
-  font-family: 'Nunito', sans-serif;
-}
-</style>
 {% endblock %}

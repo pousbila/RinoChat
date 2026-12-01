@@ -1,36 +1,20 @@
-{# Messages flash Django — affichés automatiquement sur toutes les pages #}
-{% if messages %}
-  <div class="container mx-auto mt-4 px-4">
+{# Notifications Toast flottantes en bas à droite de l'écran (toutes les pages) #}
+<div id="rc-toast-container"
+     data-rc-toasts
+     class="fixed bottom-4 right-4 z-[9990] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"
+     aria-live="polite"
+     aria-atomic="false">
+  {% if messages %}
     {% for message in messages %}
-      {% if message.tags == 'error' %}
-        <div class="alert alert-error mb-2">
-          <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <span>{{ message }}</span>
-        </div>
-      {% elif message.tags == 'success' %}
-        <div class="alert alert-success mb-2">
-          <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <span>{{ message }}</span>
-        </div>
-      {% elif message.tags == 'warning' %}
-        <div class="alert alert-warning mb-2">
-          <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-          </svg>
-          <span>{{ message }}</span>
-        </div>
-      {% else %}
-        <div class="alert alert-info mb-2">
-          <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <span>{{ message }}</span>
-        </div>
-      {% endif %}
+      {% with tag=message.level_tag %}
+      <div class="rc-toast pointer-events-auto flex items-start gap-3 px-4 py-3 rounded-2xl shadow-xl border bg-surface text-text {% if tag == 'error' %}border-danger/50{% elif tag == 'success' %}border-success/50{% elif tag == 'warning' %}border-warning/50{% else %}border-primary/50{% endif %}"
+           role="alert"
+           data-rc-toast>
+        <span class="mt-0.5 shrink-0 w-2.5 h-2.5 rounded-full {% if tag == 'error' %}bg-danger{% elif tag == 'success' %}bg-success{% elif tag == 'warning' %}bg-warning{% else %}bg-primary{% endif %}"></span>
+        <span class="text-sm font-medium flex-1 leading-snug">{{ message }}</span>
+        <button type="button" class="text-text-secondary hover:text-text text-xs leading-none p-1" data-rc-toast-close aria-label="Fermer">✕</button>
+      </div>
+      {% endwith %}
     {% endfor %}
-  </div>
-{% endif %}
+  {% endif %}
+</div>

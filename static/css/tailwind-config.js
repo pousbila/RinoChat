@@ -63,9 +63,9 @@ module.exports = {
       {
         light: {
           ...require("daisyui/src/theming/themes")["light"],
-          "primary": "#0E7C8C",
-          "secondary": "#6B7280",
-          "accent": "#0E7C8C",
+          "primary": "#00A8C6",
+          "secondary": "#52606D",
+          "accent": "#22D3EE",
           "neutral": "#1A1A1A",
           "base-100": "#FFFFFF",
           "info": "#2563EB",
@@ -75,9 +75,9 @@ module.exports = {
         },
         dark: {
           ...require("daisyui/src/theming/themes")["dark"],
-          "primary": "#3FD0E0",
-          "secondary": "#9CA3AF",
-          "accent": "#3FD0E0",
+          "primary": "#22D3EE",
+          "secondary": "#94A3A8",
+          "accent": "#67E8F9",
           "neutral": "#E5E7EB",
           "base-100": "#1A1D23",
           "info": "#3B82F6",

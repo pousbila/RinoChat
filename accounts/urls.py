@@ -1,4 +1,4 @@
-"""URL routes de l'app accounts."""
+"""URL routes de l'app accounts (auth, profil, paramètres, suppression)."""
 
 from django.urls import path
 
@@ -17,6 +17,13 @@ from accounts.views.auth import (
     ResendOtpView,
     VerifyEmailOtpView,
 )
+from accounts.views.profile import ProfileAPIView, ProfilePageView
+from accounts.views.settings import (
+    AccountDeletionAPIView,
+    AccountDeletionPageView,
+    SettingsAPIView,
+    SettingsPageView,
+)
 
 app_name = "accounts"
 
@@ -29,9 +36,15 @@ urlpatterns = [
     path("reset-password/<uidb64>/<token>/", PasswordResetConfirmPageView.as_view(), name="password-reset-confirm"),
     path("verify-otp/", VerifyEmailOtpView.as_view(), name="verify-otp"),
     path("resend-otp/", ResendOtpView.as_view(), name="resend-otp"),
+    path("profile/", ProfilePageView.as_view(), name="profile"),
+    path("settings/", SettingsPageView.as_view(), name="settings"),
+    path("delete-account/", AccountDeletionPageView.as_view(), name="delete-account"),
     path("api/register/", RegisterView.as_view(), name="api-register"),
     path("api/login/", LoginView.as_view(), name="api-login"),
     path("api/logout/", LogoutView.as_view(), name="api-logout"),
     path("api/password-reset/", PasswordResetView.as_view(), name="api-password-reset"),
     path("api/password-reset/<uidb64>/<token>/", PasswordResetConfirmView.as_view(), name="api-password-reset-confirm"),
+    path("api/profile/", ProfileAPIView.as_view(), name="api-profile"),
+    path("api/settings/", SettingsAPIView.as_view(), name="api-settings"),
+    path("api/delete-account/", AccountDeletionAPIView.as_view(), name="api-delete-account"),
 ]

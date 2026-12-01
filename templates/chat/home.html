@@ -1,118 +1,329 @@
 {% extends "base_app.html" %}
+{% load static %}
 
 {% block title %}Chats{% endblock %}
 
 {% block app_content %}
-  <!-- Liste des conversations (plein écran en mobile, colonne fixe dès md) -->
-  <section class="w-full md:w-80 shrink-0 bg-surface/95 backdrop-blur-sm md:border-r border-border/30 flex flex-col min-h-0" aria-label="Conversations">
-    <div class="p-4 border-b border-border/20 bg-surface/50 backdrop-blur-md">
+  <!-- Liste des conversations (surface blanche nette, bordure franche) -->
+  <section class="w-full md:w-80 shrink-0 bg-surface md:border-r border-border flex flex-col min-h-0" aria-label="Conversations">
+    <div class="p-4 border-b border-border bg-surface">
       <div class="flex items-center justify-between">
-        <h1 class="text-xl font-bold bg-gradient-to-r from-primary to-primary-dark bg-clip-text text-transparent">Chats</h1>
-        <button type="button" class="btn btn-ghost btn-circle btn-sm hover:bg-surface-alt/80 transition-colors duration-200" aria-label="Nouvelle conversation">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-text-secondary hover:text-primary transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-          </svg>
-        </button>
+        <h1 class="text-xl font-bold text-text tracking-tight">Chats</h1>
+        <div class="flex items-center gap-1">
+          {# Menu d'options (trois points verticaux) #}
+          <div class="dropdown dropdown-end" data-rc-chats-menu>
+            <button tabindex="0" type="button" class="btn btn-ghost btn-circle btn-sm text-text-secondary hover:text-primary hover:bg-primary-light transition-colors duration-200" aria-label="Options des chats">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="5" r="1.8"/>
+                <circle cx="12" cy="12" r="1.8"/>
+                <circle cx="12" cy="19" r="1.8"/>
+              </svg>
+            </button>
+            <ul tabindex="0" class="dropdown-content menu menu-sm z-30 mt-2 p-2 shadow-lg bg-surface border border-border rounded-box w-48">
+              <li><a href="{% url 'chat:group-list' %}" class="text-text">Nouveau groupe</a></li>
+              <li><a href="{% url 'communities:community-page' %}" class="text-text">Communautés</a></li>
+              <li><a href="{% url 'accounts:settings' %}" class="text-text">Paramètres</a></li>
+            </ul>
+          </div>
+          {# Icône nouvelle conversation (ouvre le sélecteur de contact) #}
+          <button type="button" onclick="document.getElementById('new-chat-modal').showModal()" class="btn btn-ghost btn-circle btn-sm text-primary hover:bg-primary-light transition-colors duration-200" aria-label="Nouvelle conversation">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8.5v6M9 11.5h6"/>
+            </svg>
+          </button>
+        </div>
       </div>
-      <div class="mt-3 relative">
-        <input type="text" placeholder="Rechercher une conversation..." class="input input-bordered w-full bg-surface-alt/50 border-border/70 text-text text-sm rounded-full focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 pl-10">
+
+      <form method="get" action="{% url 'chat-home' %}" class="mt-3 relative" data-no-loader>
+        <input type="text" name="q" value="{{ search_query }}" data-rc-chat-search autocomplete="off"
+               placeholder="Rechercher un chat ou un message..."
+               class="input input-bordered w-full bg-surface-alt border-border text-text placeholder:text-text-secondary text-sm rounded-full focus:border-primary focus:ring-2 focus:ring-primary/25 focus:bg-surface transition-all duration-200 pl-10">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-text-secondary absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
         </svg>
-      </div>
-    </div>
-
-    <!-- Liste des conversations (maquette statique en attendant la feature chat) -->
-    <div class="flex-1 overflow-y-auto p-2 space-y-1">
-      <a href="#" class="block p-3 rounded-xl hover:bg-surface-alt/80 hover:shadow-md hover:shadow-primary/5 transition-all duration-200 group">
-        <div class="flex items-center space-x-3">
-          <div class="avatar">
-            <div class="w-12 h-12 rounded-full border-2 border-border group-hover:border-primary transition-colors duration-200 relative">
-              <span class="text-sm text-text-secondary font-nunito">A</span>
-              <div class="absolute -bottom-1 -right-1 w-4 h-4 bg-success rounded-full border-2 border-surface animate-pulse-glow"></div>
-            </div>
-          </div>
-          <div class="flex-1 min-w-0">
-            <div class="flex justify-between items-center">
-              <h3 class="font-semibold text-text truncate">Alice</h3>
-              <span class="text-xs text-text-secondary">2m</span>
-            </div>
-            <p class="text-sm text-text-secondary truncate">Hey, tu as vu le nouveau design ?</p>
-          </div>
-        </div>
-      </a>
-    </div>
-  </section>
-
-  <!-- Zone de conversation (masquée en mobile : s'ouvre depuis la liste) -->
-  <section class="hidden md:flex flex-1 min-w-0 flex-col bg-gradient-to-b from-bg via-bg to-surface-alt/30" aria-label="Conversation">
-    <div class="p-4 border-b border-border/20 bg-surface/50 backdrop-blur-md">
-      <div class="flex items-center space-x-3">
-        <div class="avatar">
-          <div class="w-10 h-10 rounded-full border-2 border-border flex items-center justify-center">
-            <span class="text-sm text-text-secondary font-nunito">A</span>
-          </div>
-        </div>
-        <div>
-          <h2 class="font-semibold text-text">Alice</h2>
-          <p class="text-xs text-primary">En ligne</p>
-        </div>
-      </div>
-    </div>
-
-    <div class="flex-1 overflow-y-auto p-6 space-y-4">
-      <div class="flex justify-start animate-fade-in-up">
-        <div class="max-w-xs lg:max-w-md">
-          <div class="p-3 rounded-2xl rounded-tl-sm bg-surface border border-border/30 text-text shadow-sm">
-            <p>Hey, tu as vu le nouveau design ?</p>
-          </div>
-          <p class="text-xs text-text-secondary mt-1">Il y a 2 min</p>
-        </div>
-      </div>
-
-      <div class="flex justify-end animate-slide-in-right">
-        <div class="max-w-xs lg:max-w-md">
-          <div class="p-3 rounded-2xl rounded-tr-sm bg-gradient-to-br from-bubble-out to-bubble-out/90 text-bubble-out-text shadow-md shadow-primary/10">
-            <p>Oui, c'est beaucoup plus fluide maintenant !</p>
-          </div>
-          <p class="text-xs text-text-secondary mt-1 text-right">Il y a 1 min</p>
-        </div>
-      </div>
-    </div>
-
-    <div class="p-4 bg-surface/90 backdrop-blur-md border-t border-border/20">
-      <form class="flex space-x-3" data-no-loader>
-        <div class="flex-1 relative">
-          <input type="text" placeholder="Écrivez un message..." class="input input-bordered w-full bg-surface-alt/50 border-border/70 text-text focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-surface transition-all duration-200 rounded-full pl-4 pr-12">
-        </div>
-        <button type="submit" class="btn btn-primary bg-gradient-to-r from-primary to-primary-dark text-white border-none shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-105 active:scale-95 transition-all duration-200 btn-circle" aria-label="Envoyer">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-          </svg>
-        </button>
       </form>
     </div>
+
+    {% if active_statuses %}
+      <!-- Bandeau horizontal des statuts actifs (24h) -->
+      <div class="px-3 py-2 border-b border-border flex items-center gap-3 overflow-x-auto bg-surface-alt/50">
+        {% for st in active_statuses %}
+          <a href="{% url 'statuses:status-feed' %}?u={{ st.user_id }}" class="flex flex-col items-center shrink-0 w-12" title="{{ st.user.display_name }}">
+            <span class="w-10 h-10 rounded-full p-0.5 border-2 border-primary flex items-center justify-center">
+              {% if st.user.avatar_url %}
+                <img src="{{ st.user.avatar_url }}" alt="{{ st.user.display_name }}" class="w-full h-full rounded-full object-cover">
+              {% else %}
+                <span class="w-full h-full rounded-full bg-primary text-bubble-out-text flex items-center justify-center text-xs font-semibold">
+                  {{ st.user.initials }}
+                </span>
+              {% endif %}
+            </span>
+            <span class="text-[10px] text-text-secondary truncate w-full text-center mt-0.5">{{ st.user.display_name }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% if search_query %}
+      <div class="px-3 py-2 bg-primary-light border-b border-border text-xs text-text flex items-center justify-between">
+        <span>Résultats pour « {{ search_query }} » ({{ search_results|length }})</span>
+        <a href="{% url 'chat-home' %}" class="text-primary font-semibold">Effacer</a>
+      </div>
+      <div class="flex-1 overflow-y-auto p-2 space-y-1">
+        {% for msg in search_results %}
+          <a href="{% url 'chat-home' %}?c={{ msg.conversation_id }}" class="block p-3 rounded-xl bg-surface-alt border border-border hover:border-primary">
+            <p class="text-xs font-semibold text-primary">{{ msg.sender.display_name }}</p>
+            <p class="text-sm text-text truncate">{{ msg.content }}</p>
+          </a>
+        {% empty %}
+          <p class="text-center text-sm text-text-secondary py-8">Aucun message trouvé.</p>
+        {% endfor %}
+      </div>
+    {% else %}
+      <!-- Vraie liste des conversations (filtrable en temps réel) -->
+      <div class="flex-1 overflow-y-auto p-2 space-y-1" data-rc-conv-list>
+        {% for conv in conversations %}
+          <a href="{% url 'chat-home' %}?c={{ conv.id }}"
+             data-rc-conv-item
+             data-rc-conv-haystack="{{ conv.title|lower }} {% if conv.last_message and conv.last_message.content %}{{ conv.last_message.content|lower }}{% endif %}"
+             class="block p-3 rounded-xl transition-all duration-200 {% if active_conversation and active_conversation.id == conv.id %}bg-primary-light border border-primary/30{% else %}hover:bg-surface-alt border border-transparent{% endif %}">
+            <div class="flex items-center space-x-3">
+              <div class="relative shrink-0">
+                {% if conv.avatar_url %}
+                  <img src="{{ conv.avatar_url }}" alt="{{ conv.title }}" class="w-12 h-12 rounded-full object-cover">
+                {% else %}
+                  <div class="w-12 h-12 rounded-full bg-primary text-bubble-out-text flex items-center justify-center font-semibold text-sm font-nunito tracking-tight">
+                    {{ conv.initials }}
+                  </div>
+                {% endif %}
+                {% if conv.is_online %}
+                  <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-success rounded-full border-2 border-surface"></span>
+                {% endif %}
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex justify-between items-center gap-2">
+                  <h3 class="font-semibold text-text truncate">{{ conv.title }}</h3>
+                  {% if conv.last_message %}
+                    <span class="text-xs text-text-secondary shrink-0">{{ conv.last_message.created_at|date:"H:i" }}</span>
+                  {% endif %}
+                </div>
+                <p class="text-sm text-text-secondary truncate">
+                  {% if conv.last_message %}
+                    {% if conv.last_message.content %}{{ conv.last_message.content }}{% else %}📎 {{ conv.last_message.attachment_name|default:"Pièce jointe" }}{% endif %}
+                  {% else %}
+                    Nouvelle conversation
+                  {% endif %}
+                </p>
+              </div>
+            </div>
+          </a>
+        {% empty %}
+          <div class="text-center py-12 px-4 space-y-3">
+            <p class="text-sm text-text-secondary">Aucune conversation pour le moment.</p>
+            <button type="button" onclick="document.getElementById('new-chat-modal').showModal()"
+                    class="btn btn-sm bg-primary hover:bg-primary-dark text-bubble-out-text border-none rounded-full">
+              Démarrer un chat
+            </button>
+          </div>
+        {% endfor %}
+        <p class="hidden text-center text-xs text-text-secondary py-6" data-rc-conv-empty>Aucune conversation correspondante.</p>
+        <div class="hidden pt-2 mt-2 border-t border-border" data-rc-live-search-results>
+          <p class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-text-secondary">Messages correspondants</p>
+          <div class="space-y-1" data-rc-live-search-list></div>
+        </div>
+      </div>
+    {% endif %}
   </section>
 
-<style>
-@keyframes fade-in-up {
-  from { opacity: 0; transform: translateY(20px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
+  <!-- Zone de conversation active -->
+  <section class="hidden md:flex flex-1 min-w-0 flex-col bg-bg" aria-label="Conversation">
+    {% if active_conversation %}
+      <div class="px-5 py-3.5 border-b border-border bg-surface flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+          {% if active_conversation.avatar_url %}
+            <img src="{{ active_conversation.avatar_url }}" alt="{{ active_conversation.title }}" class="w-10 h-10 rounded-full object-cover">
+          {% else %}
+            <div class="w-10 h-10 rounded-full bg-primary-light text-primary border border-primary/30 flex items-center justify-center font-semibold text-sm font-nunito">
+              {{ active_conversation.initials }}
+            </div>
+          {% endif %}
+          <div>
+            <h2 class="font-semibold text-text leading-tight">{{ active_conversation.title }}</h2>
+            <p class="text-xs text-text-secondary" data-rc-typing-status>
+              {% if active_conversation.is_online %}
+                <span class="text-success font-medium">● En ligne</span>
+              {% elif active_conversation.type == 'group' %}
+                Groupe privé
+              {% elif active_conversation.type == 'community' %}
+                Canal communauté
+              {% else %}
+                Conversation directe
+              {% endif %}
+            </p>
+          </div>
+        </div>
+      </div>
 
-@keyframes slide-in-right {
-  from { opacity: 0; transform: translateX(20px); }
-  to   { opacity: 1; transform: translateX(0); }
-}
+      {% if active_conversation.obj.pinned_message %}
+        <div class="px-5 py-2 bg-primary-light border-b border-border text-xs text-text flex items-center gap-2">
+          <span class="font-semibold text-primary">📌 Épinglé :</span>
+          <span class="truncate">{{ active_conversation.obj.pinned_message.content }}</span>
+        </div>
+      {% endif %}
 
-@keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-success) 40%, transparent); }
-  50%      { box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-success) 0%, transparent); }
-}
+      <div class="flex-1 overflow-y-auto p-6 space-y-3"
+           data-rc-chat-messages
+           data-conversation-id="{{ active_conversation.id }}"
+           data-current-user-id="{{ request.user.id }}"
+           data-last-message-id="{% if chat_messages %}{{ chat_messages|last }}{% endif %}">
+        {% for msg in chat_messages %}
+          <div class="flex {% if msg.sender_id == request.user.id %}justify-end{% else %}justify-start{% endif %}" data-message-id="{{ msg.id }}">
+            <div class="max-w-xs lg:max-w-md">
+              <div class="px-4 py-2.5 rounded-2xl shadow-sm {% if msg.sender_id == request.user.id %}rounded-tr-sm bg-bubble-out text-bubble-out-text{% else %}rounded-tl-sm bg-bubble-in border border-border text-bubble-in-text{% endif %}">
+                {% if msg.sender_id != request.user.id and active_conversation.type != 'direct' %}
+                  <p class="text-[11px] font-semibold text-primary mb-0.5">{{ msg.sender.display_name }}</p>
+                {% endif %}
+                {% if msg.content %}
+                  <p class="text-sm whitespace-pre-wrap break-words">{{ msg.content }}</p>
+                {% endif %}
+                {% if msg.attachment_url %}
+                  {% if msg.attachment_mime and 'image/' in msg.attachment_mime %}
+                    <img src="{{ msg.attachment_url }}" alt="{{ msg.attachment_name|default:'Image' }}" class="mt-2 rounded-xl max-h-60 object-cover">
+                  {% else %}
+                    <a href="{{ msg.attachment_url }}" target="_blank" rel="noopener" class="mt-1 inline-flex items-center gap-1 underline text-xs">
+                      📎 {{ msg.attachment_name|default:"Télécharger le fichier" }}
+                    </a>
+                  {% endif %}
+                {% endif %}
+              </div>
+              <p class="text-[11px] text-text-secondary mt-1 {% if msg.sender_id == request.user.id %}text-right{% endif %}">
+                {{ msg.created_at|date:"H:i" }}
+                {% if msg.sender_id == request.user.id %}
+                  <span data-msg-status-holder="{{ msg.id }}">
+                    {% if msg.status == 'read' %}
+                      <span class="rc-msg-dot rc-msg-dot--read" title="Lu"></span>
+                    {% else %}
+                      <span class="rc-msg-dot rc-msg-dot--sent" title="Envoyé (non lu)"></span>
+                    {% endif %}
+                  </span>
+                {% endif %}
+              </p>
+            </div>
+          </div>
+        {% empty %}
+          <p class="text-center text-sm text-text-secondary py-12">Envoyez le premier message pour démarrer la discussion.</p>
+        {% endfor %}
+      </div>
 
-.animate-fade-in-up    { animation: fade-in-up 0.5s ease-out forwards; }
-.animate-slide-in-right { animation: slide-in-right 0.3s ease-out forwards; }
-.animate-pulse-glow    { animation: pulse-glow 2s infinite; }
-.font-nunito           { font-family: 'Nunito', sans-serif; }
-</style>
+      <p class="hidden px-6 py-1 text-xs text-primary font-medium" data-rc-typing></p>
+
+      <div class="p-4 bg-surface border-t border-border">
+        <form method="post" action="{% url 'chat-home' %}" enctype="multipart/form-data" class="flex items-center gap-2" data-rc-message-form data-no-loader>
+          {% csrf_token %}
+          <input type="hidden" name="action" value="send_message">
+          <input type="hidden" name="conversation_id" value="{{ active_conversation.id }}">
+          <label class="btn btn-ghost btn-circle btn-sm text-text-secondary hover:text-primary cursor-pointer" title="Joindre un fichier (≤ 25 Mo)">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
+            </svg>
+            <input type="file" name="attachment" class="hidden">
+          </label>
+          <input type="text" name="content" data-rc-message-input placeholder="Écrivez un message..."
+                 class="input input-bordered flex-1 bg-surface-alt border-border text-text placeholder:text-text-secondary focus:border-primary focus:bg-surface rounded-full px-4">
+          <button type="submit" class="btn btn-primary bg-primary hover:bg-primary-dark text-bubble-out-text border-none shadow-sm btn-circle" aria-label="Envoyer">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+            </svg>
+          </button>
+        </form>
+      </div>
+    {% else %}
+      <div class="flex-1 flex flex-col items-center justify-center text-center p-8 space-y-3">
+        <img src="{% static 'img/logo.svg' %}" alt="RinoChat" class="w-16 h-16 rounded-2xl shadow-md">
+        <h2 class="text-xl font-bold text-text">Bienvenue sur RinoChat</h2>
+        <p class="text-sm text-text-secondary max-w-sm">Sélectionnez une conversation ou démarrez un nouvel échange 1-to-1 en temps réel.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- Modal Nouvelle conversation 1-to-1 (par adresse email + suggestions disponibles) -->
+  <dialog id="new-chat-modal" class="modal">
+    <div class="modal-box bg-surface border border-border rounded-2xl space-y-4">
+      <h3 class="font-bold text-lg text-text">Nouvelle conversation</h3>
+
+      <form method="post" action="{% url 'chat-home' %}" class="space-y-2">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="start_direct">
+        <label class="text-xs font-medium text-text-secondary" for="recipient_email_input">
+          Adresse email du destinataire
+        </label>
+        <div class="flex gap-2">
+          <input id="recipient_email_input"
+                 name="recipient_email"
+                 type="email"
+                 required
+                 placeholder="ex. alice@rinochat.local"
+                 class="input input-bordered flex-1 bg-surface-alt border-border text-text placeholder:text-text-secondary focus:border-primary focus:bg-surface rounded-xl text-sm">
+          <button type="submit" class="btn bg-primary hover:bg-primary-dark text-bubble-out-text border-none rounded-xl px-4">
+            Démarrer
+          </button>
+        </div>
+      </form>
+
+      <div class="border-t border-border pt-3">
+        <p class="text-xs font-semibold uppercase tracking-wide text-text-secondary mb-2">
+          Utilisateurs disponibles sur RinoChat
+        </p>
+        <div id="rc-user-suggestions" class="space-y-1.5 max-h-60 overflow-y-auto">
+          {% for candidate in available_users %}
+            <form method="post" action="{% url 'chat-home' %}" data-user-search="{{ candidate.display_name|lower }} {{ candidate.email|lower }}">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="start_direct">
+              <input type="hidden" name="recipient_id" value="{{ candidate.id }}">
+              <button type="submit" class="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-surface-alt text-left transition">
+                {% if candidate.avatar_url %}
+                  <img src="{{ candidate.avatar_url }}" alt="{{ candidate.display_name }}" class="w-10 h-10 rounded-full object-cover">
+                {% else %}
+                  <span class="w-10 h-10 rounded-full bg-primary text-bubble-out-text flex items-center justify-center text-sm font-semibold">
+                    {{ candidate.initials }}
+                  </span>
+                {% endif %}
+                <div class="min-w-0 flex-1">
+                  <p class="font-semibold text-text truncate text-sm">{{ candidate.display_name }}</p>
+                  <p class="text-xs text-text-secondary truncate">{{ candidate.email }}</p>
+                </div>
+                <span class="text-xs font-medium text-primary">Discuter →</span>
+              </button>
+            </form>
+          {% empty %}
+            <p class="text-sm text-text-secondary text-center py-4">Aucun autre utilisateur vérifié disponible.</p>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="modal-action mt-2">
+        <form method="dialog"><button class="btn btn-sm btn-ghost text-text-secondary">Fermer</button></form>
+      </div>
+    </div>
+  </dialog>
+  <script>
+    (function () {
+      var emailInput = document.getElementById("recipient_email_input");
+      var list = document.getElementById("rc-user-suggestions");
+      if (!emailInput || !list) return;
+      emailInput.addEventListener("input", function () {
+        var q = emailInput.value.trim().toLowerCase();
+        list.querySelectorAll("[data-user-search]").forEach(function (el) {
+          var hay = el.getAttribute("data-user-search") || "";
+          el.style.display = !q || hay.indexOf(q) !== -1 ? "" : "none";
+        });
+      });
+    })();
+  </script>
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{% static 'js/websocket.js' %}" defer></script>
+  <script src="{% static 'js/chat.js' %}" defer></script>
 {% endblock %}

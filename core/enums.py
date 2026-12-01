@@ -1,1 +1,91 @@
-"""Shared enumerations used across RinoChat apps."""
+"""Énumérations métier partagées (TextChoices) pour tout RinoChat (SCHEMA.md)."""
+
+from django.db import models
+
+
+class ConversationType(models.TextChoices):
+    DIRECT = "direct", "Direct"
+    GROUP = "group", "Groupe"
+    COMMUNITY = "community", "Communauté"
+
+
+class ParticipantRole(models.TextChoices):
+    ADMIN = "admin", "Administrateur"
+    MEMBER = "member", "Membre"
+    OWNER = "owner", "Propriétaire"
+    MODERATOR = "moderator", "Modérateur"
+
+
+class MessageStatus(models.TextChoices):
+    SENT = "sent", "Envoyé"
+    DELIVERED = "delivered", "Livré"
+    READ = "read", "Lu"
+
+
+class StatusType(models.TextChoices):
+    TEXT = "text", "Texte"
+    IMAGE = "image", "Image"
+    VIDEO = "video", "Vidéo"
+
+
+class CommunityCategory(models.TextChoices):
+    TECH = "tech", "Tech"
+    SPORT = "sport", "Sport"
+    MUSIC = "music", "Musique"
+    OTHER = "other", "Autre"
+
+
+class CommunityVisibility(models.TextChoices):
+    PUBLIC = "public", "Publique"
+    PRIVATE = "private", "Privée"
+
+
+class CommunityRole(models.TextChoices):
+    OWNER = "owner", "Propriétaire"
+    MODERATOR = "moderator", "Modérateur"
+    MEMBER = "member", "Membre"
+
+
+class MembershipStatus(models.TextChoices):
+    ACTIVE = "active", "Actif"
+    PENDING = "pending", "En attente"
+    BANNED = "banned", "Banni"
+
+
+class NotifyMode(models.TextChoices):
+    ALL = "all", "Tout"
+    MENTIONS = "mentions", "Mentions seulement"
+    NONE = "none", "Rien"
+
+
+class NotifyCommunityMode(models.TextChoices):
+    ALL = "all", "Tout"
+    NONE = "none", "Rien"
+
+
+class PrivacyLevel(models.TextChoices):
+    EVERYONE = "everyone", "Tout le monde"
+    CONTACTS = "contacts", "Mes contacts"
+    NOBODY = "nobody", "Personne"
+
+
+class GroupInvitePrivacy(models.TextChoices):
+    EVERYONE = "everyone", "Tout le monde"
+    CONTACTS = "contacts", "Mes contacts"
+
+
+class StatusVisibility(models.TextChoices):
+    CONTACTS = "contacts", "Mes contacts"
+    NOBODY = "nobody", "Personne"
+
+
+class FontFamily(models.TextChoices):
+    INTER = "inter", "Inter"
+    NUNITO = "nunito", "Nunito"
+    MULISH = "mulish", "Mulish"
+    SOURCE_SANS = "source_sans", "Source Sans 3"
+
+
+class ThemeMode(models.TextChoices):
+    LIGHT = "light", "Clair"
+    DARK = "dark", "Sombre"

@@ -19,27 +19,6 @@
     <p class="text-text-secondary mt-2">Créez votre compte pour commencer</p>
   </div>
 
-  {% if messages %}
-    <div class="space-y-3 mb-6">
-      {% for message in messages %}
-        <div class="alert alert-{{ message.tags }} rounded-2xl shadow-lg border border-opacity-20 backdrop-blur-sm animate-slide-in-right" role="alert">
-          <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
-            {% if message.tags == 'error' %}
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            {% elif message.tags == 'success' %}
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            {% elif message.tags == 'warning' %}
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            {% else %}
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            {% endif %}
-          </svg>
-          <span>{{ message }}</span>
-        </div>
-      {% endfor %}
-    </div>
-  {% endif %}
-
   <!-- Carte avec glassmorphism -->
   <div class="bg-surface/95 backdrop-blur-md rounded-3xl p-6 shadow-2xl shadow-primary/10 border border-border/30">
     <form method="post" action="{% url 'accounts:register' %}" class="space-y-4">
@@ -167,10 +146,10 @@
 
 @keyframes pulse-glow {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(14, 124, 140, 0.4);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 40%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 12px rgba(14, 124, 140, 0);
+    box-shadow: 0 0 0 12px color-mix(in srgb, var(--color-primary) 0%, transparent);
   }
 }
 
