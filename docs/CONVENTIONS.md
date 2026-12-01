@@ -85,11 +85,36 @@ Règles :
 ## 7. Sécurité et permissions
 
 - Toute vue API hérite d'`IsAuthenticated` par défaut.
+- **Anti-IDOR dès le QuerySet** : filtrer systématiquement par l'utilisateur connecté via un QuerySet/Manager dédié (ex. `Conversation.objects.for_user(user)`), pas seulement avec un `if` après récupération.
 - Les permissions objet (ex. : appartenir à la conversation) sont dans `app/permissions.py`.
-- CSRF activé sur toutes les vues mutantes HTTP ; WebSocket authentifié via session Django à la connexion.
-- Rate limiting avec `django-ratelimit` sur les endpoints d'auth et d'upload.
+- CSRF activé sur toutes les vues mutantes HTTP.
+- **WebSockets sécurisés** : vérifier l'authentification **et** l'appartenance à la conversation dans `connect()` ; appliquer rate limiting et taille max de payload dans `receive()`.
+- Rate limiting avec `django-ratelimit` sur les endpoints d'auth, d'OTP et d'upload.
+- **Cryptographie sûre** : utiliser `secrets` (`secrets.randbelow`, `secrets.token_urlsafe`) et `hmac.compare_digest` pour tout OTP, token ou secret — **jamais `random`**. Limiter le nombre de tentatives de vérification d'un OTP.
+- **Uploads maîtrisés** : valider la taille max (25 Mo) **et** le type MIME réel du contenu (pas uniquement l'extension), renommer chaque fichier en UUID, et ne jamais servir de contenu exécutable (HTML/SVG) depuis `/media/`.
+- **Anti-XSS** : jamais de filtre `|safe` sur du contenu fourni par un utilisateur dans les templates Django.
 
-## 8. Git
+## 8. Performance et scalabilité
+
+- **Pagination curseur (`CursorPagination`)** obligatoire sur les listes à forte croissance (messages, conversations, statuts) — éviter `OFFSET/LIMIT`.
+- **Indexation explicite (`Meta.indexes`)** sur les champs fréquemment filtrés ou triés (ex. `(conversation, -created_at)`, `(expires_at)`).
+- **Async propre dans Channels** : jamais d'appel ORM bloquant directement dans un `AsyncWebsocketConsumer` ; utiliser `database_sync_to_async` ou l'API ORM async Django 5 (`aget`, `acreate`, `aiterator`).
+- **Cache Redis maîtrisé** : définir un TTL explicite et une stratégie d'invalidation claire (présence en ligne, compteurs non-lus).
+- **Transactions & effets de bord** : encadrer les écritures multi-modèles avec `transaction.atomic()` et déclencher toute tâche Celery ou tout broadcast WebSocket dans `transaction.on_commit()`.
+- **Tâches Celery idempotentes** : rejouables sans doublon, avec `max_retries`, backoff exponentiel et `soft_time_limit` / `time_limit`.
+- **Application 100 % stateless** : aucun état partagé en mémoire locale Python (tout état partagé passe par PostgreSQL ou Redis afin de scaler horizontalement sur plusieurs workers Daphne).
+- **Stockage fichiers abstrait** : utiliser l'API `Storage` de Django pour basculer sans friction du stockage local (dev) vers S3 / Cloudflare R2 (prod) ; générer les miniatures en asynchrone via Celery.
+
+## 9. Maintenabilité, observabilité et évolutivité
+
+- **Type hints** obligatoires sur toutes les signatures de fonctions dans `services/`.
+- **Linter & formateur unique** : passer `ruff check` et `ruff format` avant chaque commit.
+- **Exceptions métier centralisées** : définir les exceptions de domaine dans `core/exceptions.py` et les traduire en réponses HTTP/JSON uniformes via un exception handler DRF unique.
+- **Format JSON uniforme & versioning d'API** : privilégier le préfixe `/api/v1/` et un format d'erreur homogène (`{"code": "...", "message": "...", "details": {...}}`) pour préparer les futurs clients mobiles / V2.
+- **Contrats inter-apps** : une app `A` n'écrit jamais directement dans les modèles d'une app `B` ; elle appelle uniquement les fonctions publiques de `B/services/`.
+- **Observabilité** : logs structurés via `logging.getLogger(__name__)` avec contexte technique (`user_id`, `conversation_id`, sans PII ni secrets) + endpoint `/health/` vérifiant PostgreSQL et Redis.
+
+## 10. Git
 
 - Branches : `feat/`, `fix/`, `chore/`, `docs/` — ex. `feat/chat-websocket`.
 - Commits : conventionnel — `feat(chat): add message delivery status`.

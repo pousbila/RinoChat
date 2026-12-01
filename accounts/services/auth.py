@@ -1,7 +1,8 @@
 """Services métier d'authentification."""
 
-import random
+import hmac
 import re
+import secrets
 import smtplib
 from typing import Optional
 
@@ -118,7 +119,7 @@ def send_email_otp(user: User) -> str:
     Retourne l'OTP en clair (utile pour les tests).
     Lève ValidationError si l'envoi SMTP échoue.
     """
-    otp = f"{random.randint(0, 999999):06d}"
+    otp = f"{secrets.randbelow(1_000_000):06d}"
     user.email_otp = otp
     user.email_otp_expires_at = timezone.now() + timezone.timedelta(minutes=OTP_EXPIRY_MINUTES)
     user.save(update_fields=["email_otp", "email_otp_expires_at"])
@@ -152,7 +153,7 @@ def verify_email_otp(user: User, otp: str) -> User:
         raise ValidationError({"otp": "Aucun code en attente. Veuillez vous réinscrire."})
     if timezone.now() > user.email_otp_expires_at:
         raise ValidationError({"otp": "Code expiré. Cliquez sur \"Renvoyer\" pour en obtenir un nouveau."})
-    if otp.strip() != user.email_otp:
+    if not hmac.compare_digest(otp.strip(), user.email_otp):
         raise ValidationError({"otp": "Code incorrect."})
 
     user.is_email_verified = True

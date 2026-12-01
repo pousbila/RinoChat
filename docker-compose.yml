@@ -64,7 +64,7 @@ services:
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
     ports:
-      - "8000:8000"
+      - "${WEB_PORT:-8000}:8000"
     volumes:
       # En prod : seuls les médias uploadés sont persistés via volume
       # Le code SOURCE est dans l'image (COPY dans Dockerfile.prod)
@@ -79,7 +79,7 @@ services:
       interval: 10s
       timeout: 10s
       retries: 5
-      start_period: 30s
+      start_period: 60s
 
   # ── Worker Celery (tâches asynchrones) ─────────────────────
   celery_worker:

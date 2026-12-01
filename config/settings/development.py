@@ -41,7 +41,7 @@ ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
 # En développement, utilise le backend fichier pour écrire les emails dans media/emails/emails.log
 # Cela permet de lire facilement les codes OTP sans configurer SMTP
-EMAIL_BACKEND = "django.core.mail.backends.filebased.EmailBackend"
+EMAIL_BACKEND = "core.email_backend.SingleFileEmailBackend"
 EMAIL_FILE_PATH = BASE_DIR / "media" / "emails"
 
 # Forcer Django à surveiller les fichiers de templates pour le hot reload

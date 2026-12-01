@@ -28,6 +28,7 @@ env/
 
 # Django
 *.log
+*_logs.txt
 local_settings.py
 *.sqlite3
 media/

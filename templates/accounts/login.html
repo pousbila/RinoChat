@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Connexion{% endblock %}
 
@@ -11,9 +12,7 @@
 <div class="w-full max-w-sm animate-fade-in-up">
   <!-- Logo animé avec signature distinctive -->
   <div class="text-center mb-8">
-    <div class="w-20 h-20 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center shadow-lg shadow-primary/30 animate-pulse-glow">
-      <span class="text-3xl text-white font-bold font-nunito">R</span>
-    </div>
+    <img src="{% static 'img/logo.svg' %}" alt="RinoChat" width="80" height="80" class="w-20 h-20 mx-auto mb-4 rounded-2xl shadow-lg shadow-primary/30 animate-pulse-glow">
     <h1 class="text-2xl font-bold bg-gradient-to-r from-primary to-primary-dark bg-clip-text text-transparent">
       Bienvenue sur RinoChat
     </h1>

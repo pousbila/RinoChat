@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="RinoChat">
+  <title>RinoChat</title>
+  <rect x="4" y="4" width="56" height="56" rx="17" fill="#13222A"/>
+  <path d="M13 45L9 54L21 50Z" fill="#0E7C8C"/>
+  <path d="M51 23L56 14L45 18Z" fill="#3FD0E0"/>
+  <circle cx="24" cy="34" r="17" fill="#0E7C8C"/>
+  <circle cx="40" cy="34" r="17" fill="#3FD0E0" fill-opacity="0.95"/>
+  <path d="M32 19A17 17 0 0 1 32 49A17 17 0 0 1 32 19Z" fill="#FFFFFF"/>
+</svg>

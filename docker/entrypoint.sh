@@ -25,6 +25,9 @@ if [ "$1" = "daphne" ] || [ "$1" = "python" ]; then
   echo "Running migrations..."
   python manage.py migrate --noinput
 
+  echo "Ensuring default superuser exists..."
+  python manage.py create_default_superuser
+
   echo "Collecting static files..."
   python manage.py collectstatic --noinput 2>/dev/null || true
 fi

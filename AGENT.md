@@ -92,7 +92,15 @@ mon_app/
 - **WebSocket uniquement pour** : chat live, indicateur de frappe, présence en ligne
   → tout le reste = Django classique (rechargement de page)
 - **Migrations versionnées** : jamais de modification manuelle en base
-- **Permissions objet** : un utilisateur n'accède qu'aux conversations dont il est membre
+- **Permissions objet & anti-IDOR** : filtrer dès le QuerySet par l'utilisateur connecté (ex. `for_user(user)`)
+
+### Performance, Scalabilité, Sécurité & Évolutivité (détails dans `docs/CONVENTIONS.md`)
+
+- **Performance** : `select_related`/`prefetch_related` systématiques, index explicites (`Meta.indexes`) sur les champs filtrés/triés, `CursorPagination` pour les listes volumineuses (messages, statuts), accès ORM async (`database_sync_to_async` ou API async Django 5) dans les consumers WebSocket, cache Redis toujours avec TTL + invalidation claire
+- **Scalabilité** : `transaction.atomic()` + `transaction.on_commit()` avant tout dispatch Celery ou broadcast WebSocket ; tâches Celery idempotentes avec retries et timeouts ; application **100 % stateless** (zéro état partagé en mémoire Python) ; stockage fichiers via l'API `Storage` Django (compatible S3/R2)
+- **Sécurité** : authentification + vérification d'appartenance dans `connect()` WebSocket (plus rate limiting et taille max payload) ; module `secrets` + `hmac.compare_digest` pour tout OTP/token (jamais `random`) ; validation taille + type MIME réel + renommage UUID sur les uploads ; jamais de `|safe` sur du contenu utilisateur
+- **Maintenabilité** : type hints obligatoires sur les signatures de `services/`, exceptions métier centralisées dans `core/exceptions.py`, logs structurés (`logging`, zéro PII/secret), linting/formatage via `ruff`, endpoint `/health/` (DB + Redis)
+- **Évolutivité (prêt mobile/V2)** : format de réponse/erreur JSON uniforme, versioning d'API (`/api/v1/`), contrats inter-apps uniquement via `services/` publics (jamais d'écriture directe dans les modèles d'une autre app)
 
 ### Patterns interdits
 
@@ -101,6 +109,10 @@ mon_app/
 - ❌ WebSocket pour des features qui n'en ont pas besoin
 - ❌ Modifier la base de données sans migration Django
 - ❌ Stocker des données sensibles dans les logs
+- ❌ Utiliser `random` pour générer un OTP, token ou secret (utiliser `secrets`)
+- ❌ Lancer une tâche Celery ou un broadcast WS avant `transaction.on_commit()`
+- ❌ Utiliser `|safe` sur des données fournies par un utilisateur
+- ❌ Stocker un état métier partagé en mémoire locale Python (non stateless)
 
 ---
 
@@ -222,24 +234,26 @@ Créer une branche dédiée avant tout code. Nommage : `feat/`, `fix/`, `chore/`
 
 #### ÉTAPE 9 — Présentation finale et attente de validation
 
-Avant tout commit, l'agent **s'arrête** et présente un résumé complet :
+Avant tout commit ou push, l'agent **s'arrête** et présente un résumé complet :
 
 ```
 ✅ Feature : nom de la feature
 📁 Fichiers créés/modifiés : liste
 🧪 Tests : X passent / X total
 🌿 Branche : feat/nom-de-la-feature
+💬 Commit proposé : feat(app): description courte de la feature
 📋 Prochaine feature suggérée : ...
 ```
 
-L'agent attend le **feu vert explicite** de l'utilisateur avant de committer.
+L'agent suggère le commit + push et attend le **feu vert explicite** de l'utilisateur pour décider.
 
-#### ÉTAPE 10 — Commit Git (uniquement après validation)
+#### ÉTAPE 10 — Commit & Push Git (uniquement après validation)
 
 Une fois l'accord reçu, l'agent exécute :
 ```
 git add .
 git commit -m "feat(app): description courte de la feature"
+git push -u origin feat/nom-de-la-feature
 ```
 Format de commit conventionnel : `feat`, `fix`, `chore`, `docs`, `test`.
 Le message de commit est proposé par l'agent dans la présentation finale.
@@ -248,7 +262,7 @@ Le message de commit est proposé par l'agent dans la présentation finale.
 
 - L'agent **ne demande pas de validation** entre les étapes 1 et 8
 - L'agent **s'arrête obligatoirement** après l'étape 8 pour présentation
-- L'agent **ne committe jamais** sans accord explicite de l'utilisateur
+- L'agent **ne committe et ne pousse jamais** sans accord explicite de l'utilisateur
 - L'agent **relit AGENT.md** au début de chaque feature
 - Si un fichier existe déjà, l'agent le lit avant de le modifier
 - Si un test échoue après GREEN, l'agent corrige avant de continuer
@@ -258,12 +272,14 @@ Le message de commit est proposé par l'agent dans la présentation finale.
 
 ## 8. Fichiers de référence
 
-| Fichier          | Contenu                                      |
-|------------------|----------------------------------------------|
-| `PRD.md`         | Fonctionnalités V1, user stories, hors-scope |
-| `SCHEMA.md`      | Schéma de base de données (Mermaid ERD)      |
-| `docs/CHARTE.md` | Design system complet                        |
-| `AGENT.md`       | Ce fichier — règles universelles agent       |
+| Fichier              | Contenu                                         |
+|----------------------|-------------------------------------------------|
+| `PRD.md`             | Fonctionnalités V1, user stories, hors-scope    |
+| `SCHEMA.md`          | Schéma de base de données (Mermaid ERD)         |
+| `docs/CHARTE.md`     | Design system complet                           |
+| `docs/CONVENTIONS.md`| Conventions détaillées (sécurité, perf, scale)  |
+| `Makefile`           | Commandes Docker de référence (tests, migrate…) |
+| `AGENT.md`           | Ce fichier — règles universelles agent          |
 
 ---
 
@@ -290,9 +306,12 @@ La liste complète est dans `PRD.md` section 3.
 3. Lire SCHEMA.md (base de données)
 4. Lire docs/CHARTE.md (design)
 5. Identifier la feature en cours de développement
-6. Lire aussi les dockers files dans docker/ pour comprendre la configuration docker : C'est toujours utilisé celà au lieu du Venv 
+6. Lire aussi les fichiers Docker (`docker/`, `docker-compose*.yml`) et le `Makefile` :
+   - Docker est toujours utilisé à la place d'un venv local
+   - Toujours vérifier le `Makefile` pour connaître les commandes de référence (`test`, `migrate`, `makemigrations`, `up`, etc.)
+   - **Attention — environnement Windows (PowerShell)** : `make` (et les outils Unix comme `grep`/`awk`) peut ne pas être disponible nativement ; exécuter directement la commande `docker compose ...` équivalente tirée du `Makefile` (ex. `docker compose exec -e DJANGO_SETTINGS_MODULE=config.settings.test web pytest`) et adapter la syntaxe à PowerShell si besoin
 7. Exécuter le workflow autonome section 7 de bout en bout
 ```
 
 *Ne jamais commencer à coder sans avoir lu ces 4 fichiers.*
-*Ne jamais s'arrêter en milieu de feature — exécuter toutes les étapes jusqu'au commit.*
+*Ne jamais s'arrêter en milieu de feature — exécuter toutes les étapes jusqu'au commit et push.*

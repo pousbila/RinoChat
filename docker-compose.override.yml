@@ -66,13 +66,13 @@ services:
       - .:/app
 
   # ── PostgreSQL en dev : expose le port pour accès direct ────
-  # Permet de se connecter depuis DBeaver, TablePlus, etc. sur localhost:5432
+  # Permet de se connecter depuis DBeaver, TablePlus, etc. sur localhost:5433
   db:
     ports:
-      - "5432:5432"
+      - "${POSTGRES_EXTERNAL_PORT:-5433}:5432"
 
   # ── Redis en dev : expose le port pour inspection directe ───
-  # Permet d'utiliser redis-cli ou RedisInsight sur localhost:6379
+  # Permet d'utiliser redis-cli ou RedisInsight sur localhost:6380
   redis:
     ports:
-      - "6379:6379"
+      - "${REDIS_EXTERNAL_PORT:-6380}:6379"

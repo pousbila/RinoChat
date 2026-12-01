@@ -22,6 +22,10 @@
   --color-success: #16A34A;
   --color-overlay: rgba(0,0,0,0.45);
 
+  /* Marque (logo Vesica) */
+  --color-accent: #3FD0E0;
+  --color-logo-bg: #13222A;
+
   /* Typographie */
   --font-family: 'Inter', sans-serif;
   --font-size-xs: 0.75rem;
@@ -82,4 +86,112 @@ body {
   margin: 0;
   padding: 0;
   line-height: 1.5;
+}
+
+
+/* ─────────────────────────────────────────────
+   Loader global — logo Vesica animé
+   Affiché au submit d'un formulaire (voir static/js/utils.js).
+   ───────────────────────────────────────────── */
+.rc-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-md);
+  background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+.rc-loader.is-active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.rc-loader__logo {
+  width: 88px;
+  height: 88px;
+  overflow: visible;
+}
+
+.rc-loader__label {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.rc-loader__a  { fill: var(--color-primary); }
+.rc-loader__b  { fill: var(--color-accent); fill-opacity: 0.95; }
+.rc-loader__lens { fill: var(--color-surface); }
+
+.rc-loader__a,
+.rc-loader__b,
+.rc-loader__lens {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.rc-loader__a    { animation: rc-orbit-a 1.6s ease-in-out infinite; }
+.rc-loader__b    { animation: rc-orbit-b 1.6s ease-in-out infinite; }
+.rc-loader__lens { animation: rc-lens 1.6s ease-in-out infinite; }
+
+@keyframes rc-orbit-a {
+  0%, 100% { transform: translateX(-10px); }
+  50%      { transform: translateX(0); }
+}
+
+@keyframes rc-orbit-b {
+  0%, 100% { transform: translateX(10px); }
+  50%      { transform: translateX(0); }
+}
+
+@keyframes rc-lens {
+  0%, 30%, 70%, 100% { opacity: 0; transform: scaleY(0.5); }
+  50%                { opacity: 1; transform: scaleY(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rc-loader__a,
+  .rc-loader__b,
+  .rc-loader__lens {
+    animation: none;
+  }
+  .rc-loader__lens { opacity: 1; }
+}
+
+/* ─────────────────────────────────────────────
+   Sidebar minimaliste de l'application (mobile-first)
+   Mobile : barre d'onglets en bas. md+ : rail vertical à gauche.
+   ───────────────────────────────────────────── */
+.rc-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-lg);
+  color: var(--color-text-secondary);
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.rc-nav-item:hover {
+  background: var(--color-surface-alt);
+  color: var(--color-primary);
+}
+
+.rc-nav-item[aria-current="page"] {
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+}
+
+.rc-nav-item[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
 }

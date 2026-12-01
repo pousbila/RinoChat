@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{# Layout de l'application connectée : sidebar minimaliste, sans header. #}
+{# Les pages enfants remplissent le bloc app_content. #}
+
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block main_class %}h-[100dvh] overflow-hidden{% endblock %}
+
+{% block content %}
+<div class="flex flex-col-reverse md:flex-row h-full">
+  {% include "partials/sidebar.html" %}
+  <div class="flex-1 min-w-0 min-h-0 flex">
+    {% block app_content %}{% endblock %}
+  </div>
+</div>
+{% endblock %}
