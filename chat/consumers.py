@@ -8,7 +8,12 @@ from channels.generic.websocket import AsyncWebsocketConsumer
 from django.utils import timezone
 
 from chat.models import Conversation, ConversationParticipant
-from chat.services.message import mark_messages_delivered, mark_messages_read, send_message
+from chat.services.message import (
+    mark_messages_delivered,
+    mark_messages_read,
+    send_message,
+    serialize_message_payload,
+)
 from core.exceptions import DomainError
 
 logger = logging.getLogger(__name__)
@@ -17,7 +22,7 @@ ALLOWED_CLIENT_EVENTS = {"message.new", "message.delivered", "message.read", "ty
 
 
 class ChatConsumer(AsyncWebsocketConsumer):
-    """Consumer WebSocket temps réel authentifié et restreint aux participants actifs."""
+    """Consumer WebSocket temps réel authentifié (broadcast natif async sans conflit Redis)."""
 
     async def connect(self):
         user = self.scope.get("user")
@@ -32,12 +37,16 @@ class ChatConsumer(AsyncWebsocketConsumer):
             return
 
         self.group_name = f"chat_{self.conversation_id}"
+        self.user_group_name = f"user_{user.id}"
         await self.channel_layer.group_add(self.group_name, self.channel_name)
+        await self.channel_layer.group_add(self.user_group_name, self.channel_name)
         await self.accept()
 
     async def disconnect(self, close_code):
         if hasattr(self, "group_name"):
             await self.channel_layer.group_discard(self.group_name, self.channel_name)
+        if hasattr(self, "user_group_name"):
+            await self.channel_layer.group_discard(self.user_group_name, self.channel_name)
 
     async def receive(self, text_data=None, bytes_data=None):
         if not text_data or len(text_data.encode("utf-8")) > MAX_WS_PAYLOAD_BYTES:
@@ -63,15 +72,75 @@ class ChatConsumer(AsyncWebsocketConsumer):
             await self.close(code=4003)
             return
 
+        now_iso = timezone.now().isoformat()
+        sender_id = str(user.id)
+
         if event_type == "message.new":
             try:
-                await self._persist_message(self.conversation_id, user, payload.get("content", ""))
+                msg_payload, other_user_ids = await self._persist_message(
+                    self.conversation_id, user, payload.get("content", "")
+                )
             except DomainError as exc:
                 await self.send_json_error(exc.code, exc.message)
+                return
+
+            # Broadcast natif async dans la boucle Daphne (zéro conflit channels_redis)
+            await self.channel_layer.group_send(
+                self.group_name,
+                {
+                    "type": "chat.event",
+                    "event": {
+                        "type": "message.new",
+                        "payload": msg_payload,
+                        "timestamp": now_iso,
+                        "sender_id": sender_id,
+                    },
+                },
+            )
+            # Notifie aussi les autres participants s'ils sont sur une autre conversation
+            for recipient_id in other_user_ids:
+                await self.channel_layer.group_send(
+                    f"user_{recipient_id}",
+                    {
+                        "type": "chat.event",
+                        "event": {
+                            "type": "inbox.update",
+                            "payload": msg_payload,
+                            "timestamp": now_iso,
+                            "sender_id": sender_id,
+                        },
+                    },
+                )
         elif event_type == "message.delivered":
-            await self._mark_delivered(self.conversation_id, user)
+            ids = await self._mark_delivered(self.conversation_id, user)
+            if ids:
+                await self.channel_layer.group_send(
+                    self.group_name,
+                    {
+                        "type": "chat.event",
+                        "event": {
+                            "type": "message.delivered",
+                            "payload": {"message_ids": ids},
+                            "timestamp": now_iso,
+                            "sender_id": sender_id,
+                        },
+                    },
+                )
         elif event_type == "message.read":
-            await self._mark_read(self.conversation_id, user)
+            ids = await self._mark_read(self.conversation_id, user)
+            if ids:
+                await self.channel_layer.group_send(
+                    self.group_name,
+                    {
+                        "type": "chat.event",
+                        "event": {
+                            "type": "message.read",
+                            "payload": {"message_ids": ids},
+                            "timestamp": now_iso,
+                            "sender_id": sender_id,
+                        },
+                    },
+                )
         elif event_type in {"typing.start", "typing.stop"}:
             await self.channel_layer.group_send(
                 self.group_name,
@@ -80,8 +149,8 @@ class ChatConsumer(AsyncWebsocketConsumer):
                     "event": {
                         "type": event_type,
                         "payload": {"display_name": user.display_name},
-                        "timestamp": timezone.now().isoformat(),
-                        "sender_id": str(user.id),
+                        "timestamp": now_iso,
+                        "sender_id": sender_id,
                     },
                 },
             )
@@ -112,15 +181,24 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def _persist_message(self, conversation_id: str, user, content: str):
-        conversation = Conversation.objects.get(pk=conversation_id)
-        return send_message(conversation, user, content=content)
+        conversation = Conversation.objects.select_related("direct_user_low", "direct_user_high").get(pk=conversation_id)
+        message = send_message(conversation, user, content=content, broadcast=False)
+        other_ids = list(
+            ConversationParticipant.objects.filter(
+                conversation=conversation,
+                left_at__isnull=True,
+            )
+            .exclude(user=user)
+            .values_list("user_id", flat=True)
+        )
+        return serialize_message_payload(message), [str(uid) for uid in other_ids]
 
     @database_sync_to_async
     def _mark_delivered(self, conversation_id: str, user):
         conversation = Conversation.objects.get(pk=conversation_id)
-        return mark_messages_delivered(conversation, user)
+        return mark_messages_delivered(conversation, user, broadcast=False)
 
     @database_sync_to_async
     def _mark_read(self, conversation_id: str, user):
         conversation = Conversation.objects.get(pk=conversation_id)
-        return mark_messages_read(conversation, user)
+        return mark_messages_read(conversation, user, broadcast=False)

@@ -94,6 +94,7 @@ def send_message(
     *,
     content: str | None = None,
     attachment: Any = None,
+    broadcast: bool = True,
 ) -> Message:
     """Valide, persiste un message (texte et/ou fichier ≤ 25 Mo) et le diffuse après commit."""
     _assert_can_post(conversation, sender)
@@ -141,10 +142,11 @@ def send_message(
     )
     Conversation.objects.filter(pk=conversation.pk).update(updated_at=timezone.now())
 
-    payload = serialize_message_payload(message)
-    conv_id = str(conversation.id)
-    sender_id = str(sender.id)
-    transaction.on_commit(lambda: _broadcast_event(conv_id, "message.new", payload, sender_id))
+    if broadcast:
+        payload = serialize_message_payload(message)
+        conv_id = str(conversation.id)
+        sender_id = str(sender.id)
+        transaction.on_commit(lambda: _broadcast_event(conv_id, "message.new", payload, sender_id))
     return message
 
 
@@ -167,7 +169,7 @@ def list_messages(conversation: Conversation, user: User, *, after_id: str | Non
 
 
 @transaction.atomic
-def mark_messages_delivered(conversation: Conversation, user: User) -> list[str]:
+def mark_messages_delivered(conversation: Conversation, user: User, *, broadcast: bool = True) -> list[str]:
     """Passe en `delivered` les messages envoyés par d'autres participants."""
     qs = Message.objects.filter(
         conversation=conversation,
@@ -176,16 +178,17 @@ def mark_messages_delivered(conversation: Conversation, user: User) -> list[str]
     ids = [str(mid) for mid in qs.values_list("id", flat=True)]
     if ids:
         qs.update(status=MessageStatus.DELIVERED, updated_at=timezone.now())
-        conv_id = str(conversation.id)
-        uid = str(user.id)
-        transaction.on_commit(
-            lambda: _broadcast_event(conv_id, "message.delivered", {"message_ids": ids}, uid)
-        )
+        if broadcast:
+            conv_id = str(conversation.id)
+            uid = str(user.id)
+            transaction.on_commit(
+                lambda: _broadcast_event(conv_id, "message.delivered", {"message_ids": ids}, uid)
+            )
     return ids
 
 
 @transaction.atomic
-def mark_messages_read(conversation: Conversation, user: User) -> list[str]:
+def mark_messages_read(conversation: Conversation, user: User, *, broadcast: bool = True) -> list[str]:
     """Passe en `read` tous les messages non lus d'autres participants."""
     qs = Message.objects.filter(
         conversation=conversation,
@@ -194,9 +197,10 @@ def mark_messages_read(conversation: Conversation, user: User) -> list[str]:
     ids = [str(mid) for mid in qs.values_list("id", flat=True)]
     if ids:
         qs.update(status=MessageStatus.READ, updated_at=timezone.now())
-        conv_id = str(conversation.id)
-        uid = str(user.id)
-        transaction.on_commit(
-            lambda: _broadcast_event(conv_id, "message.read", {"message_ids": ids}, uid)
-        )
+        if broadcast:
+            conv_id = str(conversation.id)
+            uid = str(user.id)
+            transaction.on_commit(
+                lambda: _broadcast_event(conv_id, "message.read", {"message_ids": ids}, uid)
+            )
     return ids

@@ -7,8 +7,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from accounts.models import User
 from chat.services.conversation import (
     get_or_create_direct_conversation,
+    get_unread_counts,
     get_user_conversation,
     list_user_conversations,
+    suggest_contacts_for_user,
 )
 from chat.services.message import list_messages, mark_messages_read, send_message
 from chat.services.search import search_messages
@@ -86,29 +88,35 @@ def chat_home(request):
     search_results = list(search_messages(request.user, query)[:30]) if query else []
 
     convs = list(list_user_conversations(request.user))
-    decorated_convs = [_decorate_conversation(c, request.user) for c in convs]
 
     active_id = request.GET.get("c")
-    active_conv = None
+    active_obj = None
     active_messages = []
     if active_id:
         try:
             active_obj = get_user_conversation(request.user, active_id)
-            active_conv = _decorate_conversation(active_obj, request.user)
             mark_messages_read(active_obj, request.user)
             active_messages = list(list_messages(active_obj, request.user)[:50])[::-1]
         except DomainError:
-            active_conv = None
-    elif decorated_convs:
-        active_conv = decorated_convs[0]
-        mark_messages_read(active_conv["obj"], request.user)
-        active_messages = list(list_messages(active_conv["obj"], request.user)[:50])[::-1]
+            active_obj = None
+    elif convs:
+        active_obj = convs[0]
+        mark_messages_read(active_obj, request.user)
+        active_messages = list(list_messages(active_obj, request.user)[:50])[::-1]
 
-    available_users = (
-        User.objects.filter(is_active=True, is_email_verified=True)
-        .exclude(pk=request.user.pk)
-        .order_by("display_name")[:50]
-    )
+    # Calcul des non-lus APRÈS avoir marqué la conversation ouverte comme lue
+    unread_map = get_unread_counts(request.user)["per_conversation"]
+    decorated_convs = []
+    for c in convs:
+        item = _decorate_conversation(c, request.user)
+        item["unread_count"] = unread_map.get(c.id, 0)
+        decorated_convs.append(item)
+
+    active_conv = _decorate_conversation(active_obj, request.user) if active_obj else None
+    if active_conv:
+        active_conv["unread_count"] = 0
+
+    suggested_contacts = suggest_contacts_for_user(request.user, limit=12)
     active_statuses = list(list_visible_statuses(request.user)[:12])
 
     return render(
@@ -119,7 +127,7 @@ def chat_home(request):
             "conversations": decorated_convs,
             "active_conversation": active_conv,
             "chat_messages": active_messages,
-            "available_users": available_users,
+            "suggested_contacts": suggested_contacts,
             "search_query": query,
             "search_results": search_results,
             "active_statuses": active_statuses,

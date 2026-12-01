@@ -67,3 +67,26 @@ def test_sourdine_et_recherche_filtree_par_utilisateur(trio):
     res = client.get(reverse("chat:message-search"), {"q": "RinoChat"})
     assert res.status_code == 200
     assert len(res.json()["results"]) == 1
+
+
+def test_suggestions_contacts_basees_sur_le_graphe_et_exclut_inconnus_et_bloques(trio):
+    from chat.services.conversation import suggest_contacts_for_user
+
+    a, b, c = trio
+    stranger = User.objects.create_user(
+        username="stranger@ex.com", email="stranger@ex.com", password="MotDePasse1", display_name="Inconnu Total", is_email_verified=True
+    )
+    # a <-> b et b <-> c => c est ami d'ami (2e degré) de a ; stranger n'a aucun lien
+    get_or_create_direct_conversation(a, b)
+    get_or_create_direct_conversation(b, c)
+
+    suggestions = suggest_contacts_for_user(a)
+    suggested_ids = [item["user"].id for item in suggestions]
+    assert c.id in suggested_ids
+    assert b.id in suggested_ids
+    assert stranger.id not in suggested_ids
+
+    # Si a bloque c, c disparaît immédiatement des suggestions
+    block_user(a, c)
+    suggested_after_block = [item["user"].id for item in suggest_contacts_for_user(a)]
+    assert c.id not in suggested_after_block

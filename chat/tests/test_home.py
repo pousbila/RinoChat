@@ -90,6 +90,32 @@ def test_nouvelle_conversation_par_email(utilisateur_connecte):
     assert "/chat/?c=" in res["Location"]
 
 
+def test_badges_non_lus_sidebar_et_dernier_message_dans_liste_chats(utilisateur_connecte):
+    """Les messages non lus sont comptés sur les icônes et le dernier message s'affiche dans la liste."""
+    from chat.services.conversation import get_or_create_direct_conversation
+    from chat.services.message import send_message
+
+    client, alice = utilisateur_connecte
+    bob = User.objects.create_user(
+        username="bob_u@example.com", email="bob_u@example.com", password="MotDePasse1", display_name="Bob Unread", is_email_verified=True
+    )
+    charlie = User.objects.create_user(
+        username="charlie_u@example.com", email="charlie_u@example.com", password="MotDePasse1", display_name="Charlie Unread", is_email_verified=True
+    )
+    conv_bob = get_or_create_direct_conversation(alice, bob)
+    conv_charlie = get_or_create_direct_conversation(alice, charlie)
+
+    send_message(conv_bob, bob, content="Ancien message de Bob")
+    send_message(conv_bob, bob, content="Dernier message de Bob")
+    send_message(conv_charlie, charlie, content="Salut Alice")
+
+    # Alice ouvre la conversation avec Charlie : Bob garde ses 2 messages non lus
+    html = client.get(f"{reverse('chat-home')}?c={conv_charlie.id}").content.decode()
+    assert "Dernier message de Bob" in html
+    assert "data-conv-unread" in html
+    assert "data-rc-unread-chats" in html
+
+
 def test_sidebar_marque_chats_comme_actif(utilisateur_connecte):
     """L'entrée « Chats » est marquée active sur l'accueil du chat."""
     client, _ = utilisateur_connecte

@@ -86,6 +86,7 @@
         {% for conv in conversations %}
           <a href="{% url 'chat-home' %}?c={{ conv.id }}"
              data-rc-conv-item
+             data-conv-id="{{ conv.id }}"
              data-rc-conv-haystack="{{ conv.title|lower }} {% if conv.last_message and conv.last_message.content %}{{ conv.last_message.content|lower }}{% endif %}"
              class="block p-3 rounded-xl transition-all duration-200 {% if active_conversation and active_conversation.id == conv.id %}bg-primary-light border border-primary/30{% else %}hover:bg-surface-alt border border-transparent{% endif %}">
             <div class="flex items-center space-x-3">
@@ -104,17 +105,24 @@
               <div class="flex-1 min-w-0">
                 <div class="flex justify-between items-center gap-2">
                   <h3 class="font-semibold text-text truncate">{{ conv.title }}</h3>
-                  {% if conv.last_message %}
-                    <span class="text-xs text-text-secondary shrink-0">{{ conv.last_message.created_at|date:"H:i" }}</span>
+                  <span data-conv-time class="text-xs shrink-0 {% if conv.unread_count %}text-primary font-semibold{% else %}text-text-secondary{% endif %}">
+                    {% if conv.last_message %}{{ conv.last_message.created_at|date:"H:i" }}{% endif %}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between gap-2 mt-0.5">
+                  <p data-conv-preview class="text-sm truncate {% if conv.unread_count %}text-text font-semibold{% else %}text-text-secondary{% endif %}">
+                    {% if conv.last_message %}
+                      {% if conv.last_message.sender_id == request.user.id %}Vous : {% endif %}{% if conv.last_message.content %}{{ conv.last_message.content }}{% else %}📎 {{ conv.last_message.attachment_name|default:"Pièce jointe" }}{% endif %}
+                    {% else %}
+                      Nouvelle conversation
+                    {% endif %}
+                  </p>
+                  {% if conv.unread_count %}
+                    <span data-conv-unread class="shrink-0 min-w-[20px] h-[20px] px-1.5 rounded-full bg-primary text-bubble-out-text text-[11px] font-bold flex items-center justify-center leading-none">
+                      {% if conv.unread_count > 99 %}99+{% else %}{{ conv.unread_count }}{% endif %}
+                    </span>
                   {% endif %}
                 </div>
-                <p class="text-sm text-text-secondary truncate">
-                  {% if conv.last_message %}
-                    {% if conv.last_message.content %}{{ conv.last_message.content }}{% else %}📎 {{ conv.last_message.attachment_name|default:"Pièce jointe" }}{% endif %}
-                  {% else %}
-                    Nouvelle conversation
-                  {% endif %}
-                </p>
               </div>
             </div>
           </a>
@@ -273,10 +281,11 @@
 
       <div class="border-t border-border pt-3">
         <p class="text-xs font-semibold uppercase tracking-wide text-text-secondary mb-2">
-          Utilisateurs disponibles sur RinoChat
+          Suggestions basées sur vos connexions
         </p>
         <div id="rc-user-suggestions" class="space-y-1.5 max-h-60 overflow-y-auto">
-          {% for candidate in available_users %}
+          {% for item in suggested_contacts %}
+            {% with candidate=item.user %}
             <form method="post" action="{% url 'chat-home' %}" data-user-search="{{ candidate.display_name|lower }} {{ candidate.email|lower }}">
               {% csrf_token %}
               <input type="hidden" name="action" value="start_direct">
@@ -291,13 +300,14 @@
                 {% endif %}
                 <div class="min-w-0 flex-1">
                   <p class="font-semibold text-text truncate text-sm">{{ candidate.display_name }}</p>
-                  <p class="text-xs text-text-secondary truncate">{{ candidate.email }}</p>
+                  <p class="text-xs text-text-secondary truncate">{{ candidate.email }} · <span class="text-primary">{{ item.reason }}</span></p>
                 </div>
-                <span class="text-xs font-medium text-primary">Discuter →</span>
+                <span class="text-xs font-medium text-primary shrink-0">Discuter →</span>
               </button>
             </form>
+            {% endwith %}
           {% empty %}
-            <p class="text-sm text-text-secondary text-center py-4">Aucun autre utilisateur vérifié disponible.</p>
+            <p class="text-sm text-text-secondary text-center py-4">Saisissez l'adresse email d'un contact ci-dessus pour démarrer votre première conversation.</p>
           {% endfor %}
         </div>
       </div>

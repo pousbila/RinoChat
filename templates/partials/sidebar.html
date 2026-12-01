@@ -12,11 +12,16 @@
   <nav class="flex flex-row md:flex-col items-center justify-around md:justify-start gap-1 md:gap-2 flex-1 md:flex-none w-full md:w-auto" aria-label="Navigation principale">
 
     {# Chats #}
-    <a href="{% url 'chat-home' %}" class="rc-nav-item tooltip tooltip-right" data-tip="Chats" aria-label="Chats"
+    <a href="{% url 'chat-home' %}" class="rc-nav-item relative tooltip tooltip-right" data-tip="Chats" aria-label="Chats"
        {% if route == 'chat-home' %}aria-current="page"{% endif %}>
       <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
         <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5m-9 6l1.6-3.4A8 8 0 1 1 8.4 19.4L4 20z"/>
       </svg>
+      {% if unread_chats_count %}
+        <span data-rc-unread-chats class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-bubble-out-text text-[10px] font-bold flex items-center justify-center leading-none">
+          {% if unread_chats_count > 99 %}99+{% else %}{{ unread_chats_count }}{% endif %}
+        </span>
+      {% endif %}
     </a>
 
     {# Statuts #}
@@ -36,20 +41,30 @@
     </span>
 
     {# Groupes #}
-    <a href="{% url 'chat:group-list' %}" class="rc-nav-item tooltip tooltip-right" data-tip="Groupes" aria-label="Groupes"
+    <a href="{% url 'chat:group-list' %}" class="rc-nav-item relative tooltip tooltip-right" data-tip="Groupes" aria-label="Groupes"
        {% if route == 'group-list' %}aria-current="page"{% endif %}>
       <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
         <path stroke-linecap="round" stroke-linejoin="round" d="M17 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m18 0v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z"/>
       </svg>
+      {% if unread_groups_count %}
+        <span data-rc-unread-groups class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-bubble-out-text text-[10px] font-bold flex items-center justify-center leading-none">
+          {% if unread_groups_count > 99 %}99+{% else %}{{ unread_groups_count }}{% endif %}
+        </span>
+      {% endif %}
     </a>
 
     {# Communautés #}
-    <a href="{% url 'communities:community-page' %}" class="rc-nav-item tooltip tooltip-right" data-tip="Communautés" aria-label="Communautés"
+    <a href="{% url 'communities:community-page' %}" class="rc-nav-item relative tooltip tooltip-right" data-tip="Communautés" aria-label="Communautés"
        {% if route == 'community-page' %}aria-current="page"{% endif %}>
       <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
         <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/>
         <path stroke-linecap="round" stroke-linejoin="round" d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>
       </svg>
+      {% if unread_communities_count %}
+        <span data-rc-unread-communities class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-bubble-out-text text-[10px] font-bold flex items-center justify-center leading-none">
+          {% if unread_communities_count > 99 %}99+{% else %}{{ unread_communities_count }}{% endif %}
+        </span>
+      {% endif %}
     </a>
   </nav>
 

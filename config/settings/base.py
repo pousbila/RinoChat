@@ -124,6 +124,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 # Injecte les messages flash dans tous les templates
                 "django.contrib.messages.context_processors.messages",
+                "chat.context_processors.unread_counts",
             ],
         },
     },

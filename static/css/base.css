@@ -234,10 +234,10 @@ body {
 .rc-msg-dot--read   { background-color: var(--color-success); }
 
 /* ─────────────────────────────────────────────
-   Toasts flottants en bas à droite
+   Toasts flottants en haut à droite
    ───────────────────────────────────────────── */
 @keyframes rc-toast-in {
-  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  from { opacity: 0; transform: translateY(-12px) scale(0.97); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 
@@ -248,5 +248,5 @@ body {
 
 .rc-toast.is-leaving {
   opacity: 0;
-  transform: translateY(8px);
+  transform: translateY(-8px);
 }

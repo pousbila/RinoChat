@@ -149,6 +149,21 @@
     wrapper.innerHTML = '<div class="max-w-xs lg:max-w-md"><div class="' + bubbleClass + '">' + bodyHtml + "</div>" + metaHtml + "</div>";
     container.appendChild(wrapper);
     scrollBottom();
+
+    // Met à jour instantanément le dernier message + l'heure dans la liste des chats
+    if (convList && msg.status !== "failed") {
+      var convCard = convList.querySelector('[data-conv-id="' + conversationId + '"]');
+      if (convCard) {
+        var previewEl = convCard.querySelector("[data-conv-preview]");
+        var timeEl = convCard.querySelector("[data-conv-time]");
+        var previewText = (isMine ? "Vous : " : "") + (msg.content || ("📎 " + (msg.attachment_name || "Pièce jointe")));
+        if (previewEl) previewEl.textContent = previewText;
+        if (timeEl) timeEl.textContent = formatTime(msg.created_at);
+        var prevHay = (convCard.getAttribute("data-rc-conv-haystack") || "").split(" ")[0] || "";
+        convCard.setAttribute("data-rc-conv-haystack", (prevHay + " " + previewText).toLowerCase());
+        convList.prepend(convCard);
+      }
+    }
   }
 
   function markDotsRead(messageIds) {
@@ -188,6 +203,53 @@
         appendMessage(evt.payload);
         if (evt.sender_id !== currentUserId) {
           socket.sendEvent("message.read", {});
+        }
+      } else if (evt.type === "inbox.update" && evt.payload) {
+        var targetConvId = evt.payload.conversation_id;
+        // Si le message concerne une AUTRE conversation, mettre à jour aperçu + badges non lus en direct
+        if (targetConvId && targetConvId !== conversationId && convList) {
+          var otherCard = convList.querySelector('[data-conv-id="' + targetConvId + '"]');
+          if (otherCard) {
+            var pEl = otherCard.querySelector("[data-conv-preview]");
+            var tEl = otherCard.querySelector("[data-conv-time]");
+            if (pEl) {
+              pEl.textContent = evt.payload.content || ("📎 " + (evt.payload.attachment_name || "Pièce jointe"));
+              pEl.classList.remove("text-text-secondary");
+              pEl.classList.add("text-text", "font-semibold");
+            }
+            if (tEl) {
+              tEl.textContent = formatTime(evt.payload.created_at);
+              tEl.classList.remove("text-text-secondary");
+              tEl.classList.add("text-primary", "font-semibold");
+            }
+            var badge = otherCard.querySelector("[data-conv-unread]");
+            if (badge) {
+              var nextVal = (parseInt(badge.textContent, 10) || 0) + 1;
+              badge.textContent = nextVal > 99 ? "99+" : String(nextVal);
+            } else if (pEl && pEl.parentNode) {
+              var newBadge = document.createElement("span");
+              newBadge.setAttribute("data-conv-unread", "");
+              newBadge.className = "shrink-0 min-w-[20px] h-[20px] px-1.5 rounded-full bg-primary text-bubble-out-text text-[11px] font-bold flex items-center justify-center leading-none";
+              newBadge.textContent = "1";
+              pEl.parentNode.appendChild(newBadge);
+            }
+            convList.prepend(otherCard);
+          }
+          // Incrémente aussi le badge de l'icône Chats dans la sidebar
+          var sidebarChats = document.querySelector('aside[data-rc-sidebar] a[aria-label="Chats"]');
+          if (sidebarChats) {
+            var sbBadge = sidebarChats.querySelector("[data-rc-unread-chats]");
+            if (sbBadge) {
+              var sbNext = (parseInt(sbBadge.textContent, 10) || 0) + 1;
+              sbBadge.textContent = sbNext > 99 ? "99+" : String(sbNext);
+            } else {
+              var sbNew = document.createElement("span");
+              sbNew.setAttribute("data-rc-unread-chats", "");
+              sbNew.className = "absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-bubble-out-text text-[10px] font-bold flex items-center justify-center leading-none";
+              sbNew.textContent = "1";
+              sidebarChats.appendChild(sbNew);
+            }
+          }
         }
       } else if (evt.type === "message.read" && evt.payload && evt.payload.message_ids) {
         markDotsRead(evt.payload.message_ids);
