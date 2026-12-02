@@ -14,7 +14,7 @@ def unread_counts(request) -> dict:
         }
     counts = get_unread_counts(user)
     return {
-        "unread_chats_count": counts["total_unread"],
+        "unread_chats_count": counts["direct_unread"],
         "unread_groups_count": counts["groups_unread"],
         "unread_communities_count": counts["communities_unread"],
     }

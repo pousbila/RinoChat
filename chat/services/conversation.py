@@ -136,6 +136,7 @@ def get_unread_counts(user: User) -> dict:
 
     per_conversation: dict[UUID, int] = {}
     total_unread = 0
+    direct_unread = 0
     groups_unread = 0
     communities_unread = 0
 
@@ -145,7 +146,9 @@ def get_unread_counts(user: User) -> dict:
         ctype = row["conversation__type"]
         per_conversation[cid] = cnt
         total_unread += cnt
-        if ctype == ConversationType.GROUP:
+        if ctype == ConversationType.DIRECT:
+            direct_unread += cnt
+        elif ctype == ConversationType.GROUP:
             groups_unread += cnt
         elif ctype == ConversationType.COMMUNITY:
             communities_unread += cnt
@@ -153,6 +156,7 @@ def get_unread_counts(user: User) -> dict:
     return {
         "per_conversation": per_conversation,
         "total_unread": total_unread,
+        "direct_unread": direct_unread,
         "groups_unread": groups_unread,
         "communities_unread": communities_unread,
     }

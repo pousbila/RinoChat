@@ -87,7 +87,7 @@ def chat_home(request):
     query = request.GET.get("q", "").strip()
     search_results = list(search_messages(request.user, query)[:30]) if query else []
 
-    convs = list(list_user_conversations(request.user))
+    convs = list(list_user_conversations(request.user, conv_type=ConversationType.DIRECT))
 
     active_id = request.GET.get("c")
     active_obj = None
