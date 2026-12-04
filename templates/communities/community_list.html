@@ -58,8 +58,9 @@
               {{ comm.active_members_count }} membre(s) · {{ comm.get_visibility_display }}
             </p>
           </div>
-          <div class="flex justify-end">
+          <div class="flex items-center justify-end gap-2">
             {% if comm.user_membership_status == 'active' %}
+              <a href="{% url 'communities:community-members-page' comm.id %}" class="btn btn-sm btn-ghost text-text-secondary hover:text-primary">Membres</a>
               <a href="{% url 'chat-home' %}?c={{ comm.conversation_id }}" class="btn btn-sm bg-primary-light text-primary border-none rounded-full">Ouvrir le canal →</a>
             {% elif comm.user_membership_status == 'pending' %}
               <span class="badge badge-outline text-text-secondary">Demande en attente</span>

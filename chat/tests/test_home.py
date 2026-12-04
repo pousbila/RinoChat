@@ -116,6 +116,33 @@ def test_badges_non_lus_sidebar_et_dernier_message_dans_liste_chats(utilisateur_
     assert "data-rc-unread-chats" in html
 
 
+def test_actions_rapides_chat_sourdine_blocage_et_mobile(utilisateur_connecte):
+    """Vérifie le bouton retour mobile, la sourdine et le blocage rapide depuis /chat/."""
+    from chat.services.conversation import get_or_create_direct_conversation
+    from moderation.services.blocking import is_blocked_between
+
+    client, alice = utilisateur_connecte
+    bob = User.objects.create_user(
+        username="bob_act@example.com", email="bob_act@example.com", password="MotDePasse1", display_name="Bob Action", is_email_verified=True
+    )
+    conv = get_or_create_direct_conversation(alice, bob)
+
+    # Ouverture explicite (?c=) active la vue mobile plein écran + menu actions rapides
+    html = client.get(f"{reverse('chat-home')}?c={conv.id}").content.decode()
+    assert 'aria-label="Retour aux chats"' in html
+    assert "data-rc-conv-actions" in html
+
+    # Sourdine 8h
+    res_mute = client.post(reverse("chat-home"), {"action": "mute", "conversation_id": str(conv.id), "duration": "8h"})
+    assert res_mute.status_code == 302
+    assert "🔇" in client.get(f"{reverse('chat-home')}?c={conv.id}").content.decode()
+
+    # Blocage rapide 1-to-1
+    res_block = client.post(reverse("chat-home"), {"action": "block_peer", "conversation_id": str(conv.id)})
+    assert res_block.status_code == 302
+    assert is_blocked_between(alice, bob) is True
+
+
 def test_sidebar_marque_chats_comme_actif(utilisateur_connecte):
     """L'entrée « Chats » est marquée active sur l'accueil du chat."""
     client, _ = utilisateur_connecte

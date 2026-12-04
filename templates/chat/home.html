@@ -4,8 +4,8 @@
 {% block title %}Chats{% endblock %}
 
 {% block app_content %}
-  <!-- Liste des conversations (surface blanche nette, bordure franche) -->
-  <section class="w-full md:w-80 shrink-0 bg-surface md:border-r border-border flex flex-col min-h-0" aria-label="Conversations">
+  <!-- Liste des conversations (masquée sur mobile si une conversation est ouverte) -->
+  <section class="{% if mobile_chat_open %}hidden md:flex{% else %}flex{% endif %} w-full md:w-80 shrink-0 bg-surface md:border-r border-border flex-col min-h-0" aria-label="Conversations">
     <div class="p-4 border-b border-border bg-surface">
       <div class="flex items-center justify-between">
         <h1 class="text-xl font-bold text-text tracking-tight">Chats</h1>
@@ -144,20 +144,30 @@
     {% endif %}
   </section>
 
-  <!-- Zone de conversation active -->
-  <section class="hidden md:flex flex-1 min-w-0 flex-col bg-bg" aria-label="Conversation">
+  <!-- Zone de conversation active (plein écran sur mobile quand ?c= est ouvert) -->
+  <section class="{% if mobile_chat_open %}flex{% else %}hidden md:flex{% endif %} flex-1 min-w-0 flex-col bg-bg" aria-label="Conversation">
     {% if active_conversation %}
-      <div class="px-5 py-3.5 border-b border-border bg-surface flex items-center justify-between">
-        <div class="flex items-center space-x-3">
+      <div class="px-4 md:px-5 py-3.5 border-b border-border bg-surface flex items-center justify-between gap-2">
+        <div class="flex items-center space-x-3 min-w-0">
+          <a href="{% url 'chat-home' %}" class="md:hidden btn btn-ghost btn-circle btn-sm text-text-secondary hover:text-primary" aria-label="Retour aux chats">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+            </svg>
+          </a>
           {% if active_conversation.avatar_url %}
-            <img src="{{ active_conversation.avatar_url }}" alt="{{ active_conversation.title }}" class="w-10 h-10 rounded-full object-cover">
+            <img src="{{ active_conversation.avatar_url }}" alt="{{ active_conversation.title }}" class="w-10 h-10 rounded-full object-cover shrink-0">
           {% else %}
-            <div class="w-10 h-10 rounded-full bg-primary-light text-primary border border-primary/30 flex items-center justify-center font-semibold text-sm font-nunito">
+            <div class="w-10 h-10 rounded-full bg-primary-light text-primary border border-primary/30 flex items-center justify-center font-semibold text-sm font-nunito shrink-0">
               {{ active_conversation.initials }}
             </div>
           {% endif %}
-          <div>
-            <h2 class="font-semibold text-text leading-tight">{{ active_conversation.title }}</h2>
+          <div class="min-w-0">
+            <h2 class="font-semibold text-text leading-tight truncate flex items-center gap-1.5">
+              <span>{{ active_conversation.title }}</span>
+              {% if active_is_muted %}
+                <span class="text-xs text-text-secondary" title="Conversation en sourdine">🔇</span>
+              {% endif %}
+            </h2>
             <p class="text-xs text-text-secondary" data-rc-typing-status>
               {% if active_conversation.is_online %}
                 <span class="text-success font-medium">● En ligne</span>
@@ -171,12 +181,102 @@
             </p>
           </div>
         </div>
+
+        {# Menu d'actions rapides de la conversation (sourdine, membres, blocage) #}
+        <div class="dropdown dropdown-end" data-rc-conv-actions>
+          <button tabindex="0" type="button" class="btn btn-ghost btn-circle btn-sm text-text-secondary hover:text-primary hover:bg-primary-light" aria-label="Actions de la conversation">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="5" r="1.8"/>
+              <circle cx="12" cy="12" r="1.8"/>
+              <circle cx="12" cy="19" r="1.8"/>
+            </svg>
+          </button>
+          <ul tabindex="0" class="dropdown-content menu menu-sm z-30 mt-2 p-2 shadow-lg bg-surface border border-border rounded-box w-56">
+            {% if active_conversation.type == 'group' %}
+              <li><a href="{% url 'chat:group-members' active_conversation.id %}" class="text-text font-medium">Membres &amp; invitation</a></li>
+            {% elif active_conversation.type == 'community' and active_conversation.community_id %}
+              <li><a href="{% url 'communities:community-members-page' active_conversation.community_id %}" class="text-text font-medium">Membres &amp; modération</a></li>
+            {% endif %}
+
+            <li class="menu-title text-text-secondary text-[11px]">Notifications</li>
+            {% if active_is_muted %}
+              <li>
+                <form method="post" action="{% url 'chat-home' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="mute">
+                  <input type="hidden" name="conversation_id" value="{{ active_conversation.id }}">
+                  <input type="hidden" name="duration" value="off">
+                  <button type="submit" class="w-full text-left text-primary">Réactiver le son</button>
+                </form>
+              </li>
+            {% else %}
+              <li>
+                <form method="post" action="{% url 'chat-home' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="mute">
+                  <input type="hidden" name="conversation_id" value="{{ active_conversation.id }}">
+                  <input type="hidden" name="duration" value="8h">
+                  <button type="submit" class="w-full text-left text-text">Sourdine 8 heures</button>
+                </form>
+              </li>
+              <li>
+                <form method="post" action="{% url 'chat-home' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="mute">
+                  <input type="hidden" name="conversation_id" value="{{ active_conversation.id }}">
+                  <input type="hidden" name="duration" value="1w">
+                  <button type="submit" class="w-full text-left text-text">Sourdine 1 semaine</button>
+                </form>
+              </li>
+              <li>
+                <form method="post" action="{% url 'chat-home' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="mute">
+                  <input type="hidden" name="conversation_id" value="{{ active_conversation.id }}">
+                  <input type="hidden" name="duration" value="forever">
+                  <button type="submit" class="w-full text-left text-text">Sourdine permanente</button>
+                </form>
+              </li>
+            {% endif %}
+
+            {% if active_conversation.type == 'direct' %}
+              <li class="mt-1 pt-1 border-t border-border">
+                <form method="post" action="{% url 'chat-home' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="block_peer">
+                  <input type="hidden" name="conversation_id" value="{{ active_conversation.id }}">
+                  <button type="submit" class="w-full text-left text-danger">Bloquer cet utilisateur</button>
+                </form>
+              </li>
+            {% elif active_conversation.type == 'group' %}
+              <li class="mt-1 pt-1 border-t border-border">
+                <form method="post" action="{% url 'chat-home' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="leave_group">
+                  <input type="hidden" name="conversation_id" value="{{ active_conversation.id }}">
+                  <button type="submit" class="w-full text-left text-danger">Quitter le groupe</button>
+                </form>
+              </li>
+            {% endif %}
+          </ul>
+        </div>
       </div>
 
       {% if active_conversation.obj.pinned_message %}
-        <div class="px-5 py-2 bg-primary-light border-b border-border text-xs text-text flex items-center gap-2">
-          <span class="font-semibold text-primary">📌 Épinglé :</span>
-          <span class="truncate">{{ active_conversation.obj.pinned_message.content }}</span>
+        <div class="px-5 py-2 bg-primary-light border-b border-border text-xs text-text flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-semibold text-primary shrink-0">📌 Épinglé :</span>
+            <span class="truncate">{{ active_conversation.obj.pinned_message.content }}</span>
+          </div>
+          {% if can_pin_active %}
+            <form method="post" action="{% url 'chat-home' %}" class="shrink-0">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="pin_message">
+              <input type="hidden" name="conversation_id" value="{{ active_conversation.id }}">
+              <input type="hidden" name="message_id" value="">
+              <button type="submit" class="text-text-secondary hover:text-danger text-xs" title="Désépingler">✕</button>
+            </form>
+          {% endif %}
         </div>
       {% endif %}
 
@@ -205,8 +305,17 @@
                   {% endif %}
                 {% endif %}
               </div>
-              <p class="text-[11px] text-text-secondary mt-1 {% if msg.sender_id == request.user.id %}text-right{% endif %}">
-                {{ msg.created_at|date:"H:i" }}
+              <p class="text-[11px] text-text-secondary mt-1 flex items-center gap-1.5 {% if msg.sender_id == request.user.id %}justify-end{% endif %}">
+                <span>{{ msg.created_at|date:"H:i" }}</span>
+                {% if can_pin_active and msg.content %}
+                  <form method="post" action="{% url 'chat-home' %}" class="inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="pin_message">
+                    <input type="hidden" name="conversation_id" value="{{ active_conversation.id }}">
+                    <input type="hidden" name="message_id" value="{{ msg.id }}">
+                    <button type="submit" class="opacity-60 hover:opacity-100 text-primary" title="Épingler ce message">📌</button>
+                  </form>
+                {% endif %}
                 {% if msg.sender_id == request.user.id %}
                   <span data-msg-status-holder="{{ msg.id }}">
                     {% if msg.status == 'read' %}

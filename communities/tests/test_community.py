@@ -58,3 +58,26 @@ def test_communautes_api_et_page_decouverte(comm_users):
     client.force_login(joiner)
     assert client.post(reverse("communities:community-join", kwargs={"community_id": comm_id})).status_code == 201
     assert client.get(reverse("communities:community-page")).status_code == 200
+
+
+def test_page_html_moderation_communaute_privee(comm_users):
+    """Le propriétaire approuve une demande en attente depuis la page membres HTML."""
+    owner, joiner = comm_users
+    priv = create_community(
+        owner,
+        name="Cercle Privé V1",
+        description="Validation modérateur",
+        visibility=CommunityVisibility.PRIVATE,
+    )
+    join_community(priv, joiner)
+
+    client = Client()
+    client.force_login(owner)
+    url = reverse("communities:community-members-page", kwargs={"community_id": priv.id})
+    html = client.get(url).content.decode()
+    assert "Demandes en attente" in html
+    assert "Joiner C" in html
+
+    res = client.post(url, {"action": "approve", "user_id": str(joiner.id)})
+    assert res.status_code == 302
+    assert priv.members.get(user=joiner).membership_status == MembershipStatus.ACTIVE

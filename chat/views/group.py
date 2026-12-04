@@ -3,6 +3,8 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
 from django.views import View
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -10,7 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import User
-from chat.models import Message
+from chat.models import ConversationParticipant, Message
 from chat.serializers.conversation import ConversationDetailSerializer, ConversationListSerializer
 from chat.serializers.group import (
     GroupCreateSerializer,
@@ -19,7 +21,7 @@ from chat.serializers.group import (
     PinMessageSerializer,
 )
 from chat.serializers.participant import ParticipantSerializer
-from chat.services.conversation import get_user_conversation, list_user_conversations
+from chat.services.conversation import get_user_conversation, list_user_conversations, suggest_contacts_for_user
 from chat.services.group import (
     add_group_member,
     create_group,
@@ -29,7 +31,7 @@ from chat.services.group import (
     remove_group_member,
     update_member_role,
 )
-from core.enums import ConversationType
+from core.enums import ConversationType, ParticipantRole
 from core.exceptions import DomainError
 
 
@@ -128,7 +130,7 @@ class GroupListPageView(LoginRequiredMixin, View):
 
     def get(self, request):
         groups = list_user_conversations(request.user, conv_type=ConversationType.GROUP)
-        candidates = User.objects.filter(is_active=True, is_email_verified=True).exclude(pk=request.user.pk).order_by("display_name")[:50]
+        candidates = [item["user"] for item in suggest_contacts_for_user(request.user, limit=30)]
         return render(request, "chat/group_form.html", {"groups": groups, "candidates": candidates})
 
     def post(self, request):
@@ -141,3 +143,88 @@ class GroupListPageView(LoginRequiredMixin, View):
             return redirect("chat:group-list")
         messages.success(request, f"Groupe « {group.name} » créé.")
         return redirect(f"/chat/?c={group.id}")
+
+
+class GroupMembersPageView(LoginRequiredMixin, View):
+    """Page HTML de gestion des membres, rôles et lien d'invitation (7 jours) d'un groupe."""
+
+    def get(self, request, conversation_id):
+        try:
+            group = get_user_conversation(request.user, conversation_id)
+        except DomainError as exc:
+            messages.error(request, exc.message)
+            return redirect("chat:group-list")
+
+        participants = list(
+            ConversationParticipant.objects.filter(conversation=group, left_at__isnull=True)
+            .select_related("user")
+            .order_by("joined_at")
+        )
+        me = next((p for p in participants if p.user_id == request.user.pk), None)
+        is_admin = bool(me and me.role == ParticipantRole.ADMIN)
+
+        invite_url = None
+        if group.invite_token and group.invite_expires_at and group.invite_expires_at > timezone.now():
+            invite_url = request.build_absolute_uri(
+                reverse("chat:group-join-page", kwargs={"token": group.invite_token})
+            )
+
+        return render(
+            request,
+            "chat/group_members.html",
+            {
+                "group": group,
+                "participants": participants,
+                "is_admin": is_admin,
+                "invite_url": invite_url,
+            },
+        )
+
+    def post(self, request, conversation_id):
+        try:
+            group = get_user_conversation(request.user, conversation_id)
+        except DomainError as exc:
+            messages.error(request, exc.message)
+            return redirect("chat:group-list")
+
+        action = request.POST.get("action")
+        try:
+            if action == "add_member":
+                email = request.POST.get("email", "").strip()
+                target = User.objects.filter(email__iexact=email, is_active=True).first()
+                if target is None:
+                    messages.error(request, "Aucun utilisateur actif trouvé avec cet email.")
+                else:
+                    add_group_member(group, request.user, target)
+                    messages.success(request, f"{target.display_name} a été ajouté au groupe.")
+            elif action == "remove_member":
+                target = get_object_or_404(User, pk=request.POST.get("user_id"))
+                remove_group_member(group, request.user, target)
+                if target.pk == request.user.pk:
+                    messages.success(request, f"Vous avez quitté « {group.name} ».")
+                    return redirect("chat:group-list")
+                messages.success(request, f"{target.display_name} a été retiré du groupe.")
+            elif action == "set_role":
+                target = get_object_or_404(User, pk=request.POST.get("user_id"))
+                role = request.POST.get("role", ParticipantRole.MEMBER)
+                update_member_role(group, request.user, target, role)
+                messages.success(request, f"Rôle de {target.display_name} mis à jour.")
+            elif action == "generate_invite":
+                generate_group_invite_token(group, request.user)
+                messages.success(request, "Lien d'invitation valable 7 jours généré.")
+        except DomainError as exc:
+            messages.error(request, exc.message)
+        return redirect("chat:group-members", conversation_id=group.id)
+
+
+class GroupJoinPageView(LoginRequiredMixin, View):
+    """Rejoint un groupe via son lien d'invitation HTML puis ouvre la conversation."""
+
+    def get(self, request, token):
+        try:
+            group = join_group_by_token(request.user, token)
+            messages.success(request, f"Vous avez rejoint le groupe « {group.name} ».")
+            return redirect(f"/chat/?c={group.id}")
+        except DomainError as exc:
+            messages.error(request, exc.message)
+            return redirect("chat:group-list")

@@ -25,7 +25,7 @@ from communities.services.community import (
     remove_or_ban_member,
     update_community_member_role,
 )
-from core.enums import CommunityCategory, CommunityVisibility, MembershipStatus
+from core.enums import CommunityCategory, CommunityRole, CommunityVisibility, MembershipStatus
 from core.exceptions import DomainError
 
 
@@ -150,3 +150,63 @@ class CommunityListPageView(LoginRequiredMixin, View):
         except DomainError as exc:
             messages.error(request, exc.message)
         return redirect("communities:community-page")
+
+
+class CommunityMembersPageView(LoginRequiredMixin, View):
+    """Page HTML de gestion et modération des membres d'une communauté."""
+
+    def get(self, request, community_id):
+        community = get_object_or_404(Community.objects.select_related("owner", "conversation"), pk=community_id)
+        all_members = list(
+            CommunityMember.objects.filter(community=community)
+            .select_related("user")
+            .order_by("joined_at")
+        )
+        my_member = next((m for m in all_members if m.user_id == request.user.pk), None)
+        is_owner = bool(my_member and my_member.role == CommunityRole.OWNER and my_member.membership_status == MembershipStatus.ACTIVE)
+        is_moderator = bool(
+            my_member
+            and my_member.role in {CommunityRole.OWNER, CommunityRole.MODERATOR}
+            and my_member.membership_status == MembershipStatus.ACTIVE
+        )
+
+        active_members = [m for m in all_members if m.membership_status == MembershipStatus.ACTIVE]
+        pending_members = [m for m in all_members if m.membership_status == MembershipStatus.PENDING]
+
+        return render(
+            request,
+            "communities/community_members.html",
+            {
+                "community": community,
+                "active_members": active_members,
+                "pending_members": pending_members,
+                "my_member": my_member,
+                "is_owner": is_owner,
+                "is_moderator": is_moderator,
+            },
+        )
+
+    def post(self, request, community_id):
+        community = get_object_or_404(Community, pk=community_id)
+        action = request.POST.get("action")
+        target = get_object_or_404(User, pk=request.POST.get("user_id"))
+        try:
+            if action == "approve":
+                approve_member(community, request.user, target)
+                messages.success(request, f"{target.display_name} a été approuvé.")
+            elif action == "set_role":
+                role = request.POST.get("role", CommunityRole.MEMBER)
+                update_community_member_role(community, request.user, target, role)
+                messages.success(request, f"Rôle de {target.display_name} mis à jour.")
+            elif action == "ban":
+                remove_or_ban_member(community, request.user, target, ban=True)
+                messages.success(request, f"{target.display_name} a été banni.")
+            elif action == "remove":
+                remove_or_ban_member(community, request.user, target, ban=False)
+                if target.pk == request.user.pk:
+                    messages.success(request, f"Vous avez quitté « {community.name} ».")
+                    return redirect("communities:community-page")
+                messages.success(request, f"{target.display_name} a été retiré.")
+        except DomainError as exc:
+            messages.error(request, exc.message)
+        return redirect("communities:community-members-page", community_id=community.id)

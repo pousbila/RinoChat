@@ -75,3 +75,25 @@ def test_ajout_membre_bloque_refuse_et_vues_api_html(group_users):
     )
     assert res_api.status_code == 201
     assert client.get(reverse("chat:group-list")).status_code == 200
+
+
+def test_page_html_membres_groupe_et_lien_invitation(group_users):
+    """L'admin génère un lien 7 jours depuis la page membres, et un tiers rejoint via le lien."""
+    admin, _, outsider = group_users
+    group = create_group(admin, name="Projet V1")
+
+    client = Client()
+    client.force_login(admin)
+    members_url = reverse("chat:group-members", kwargs={"conversation_id": group.id})
+    assert client.get(members_url).status_code == 200
+
+    res_inv = client.post(members_url, {"action": "generate_invite"})
+    assert res_inv.status_code == 302
+    group.refresh_from_db()
+    assert group.invite_token is not None
+
+    # Outsider clique sur le lien HTML d'invitation
+    client.force_login(outsider)
+    res_join = client.get(reverse("chat:group-join-page", kwargs={"token": group.invite_token}))
+    assert res_join.status_code == 302
+    assert f"/chat/?c={group.id}" in res_join["Location"]

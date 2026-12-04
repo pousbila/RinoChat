@@ -11,10 +11,12 @@ from chat.views.conversation import (
 from chat.views.group import (
     GroupInviteCreateAPIView,
     GroupInviteJoinAPIView,
+    GroupJoinPageView,
     GroupListCreateAPIView,
     GroupListPageView,
     GroupMemberAddAPIView,
     GroupMemberDetailAPIView,
+    GroupMembersPageView,
     PinMessageAPIView,
 )
 from chat.views.message import MarkDeliveredAPIView, MarkReadAPIView, MessageListCreateAPIView
@@ -35,5 +37,7 @@ urlpatterns = [
     path("groups/<uuid:conversation_id>/members/<uuid:user_id>/", GroupMemberDetailAPIView.as_view(), name="group-member-detail"),
     path("groups/<uuid:conversation_id>/invite/", GroupInviteCreateAPIView.as_view(), name="group-invite-create"),
     path("groups/join/<str:token>/", GroupInviteJoinAPIView.as_view(), name="group-invite-join"),
+    path("groups/join-page/<str:token>/", GroupJoinPageView.as_view(), name="group-join-page"),
+    path("groups/<uuid:conversation_id>/members/page/", GroupMembersPageView.as_view(), name="group-members"),
     path("groups/page/", GroupListPageView.as_view(), name="group-list"),
 ]
