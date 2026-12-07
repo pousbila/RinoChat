@@ -14,6 +14,7 @@
 - **Présence Redis temps réel** : passage automatique `is_online=False` à la déconnexion WebSocket et expiration par TTL Redis.
 - **Statut de disponibilité personnalisé** : *Disponible*, *Occupé*, *Ne pas déranger*, ou statut libre court (ex. *« En réunion »*).
 - **Identifiant public `@pseudo` + QR Code de profil** : partager son contact par lien direct ou QR Code sans révéler son adresse email.
+- **Langue de l'application (i18n)** : choix de la langue dans les paramètres (`Français` par défaut, `Anglais`, architecture prête pour d'autres langues), appliqué dynamiquement aux templates (`<html lang="...">`), aux emails (OTP, reset) et aux réponses API via `django.utils.translation` + `LocaleMiddleware`.
 
 ### 2. Confort temps réel & Notifications
 - **Titre d'onglet dynamique** : `(3) RinoChat` mis à jour en direct via WebSocket.
@@ -124,4 +125,36 @@
 | **Notifications** | `notify_message_preview` | `bool` (défaut `True`) | Afficher/masquer le texte dans les Web Push |
 | **Confort** | `chat_wallpaper` | `str` (défaut `default`) | Fond d'écran par défaut des conversations |
 | **Confort** | `enter_to_send` | `bool` (défaut `True`) | *Entrée* envoie vs retour à la ligne |
+| **Confort** | `language` | `fr` \| `en` *(extensible)* | Langue de l'interface, des emails et de l'API |
 | **Médias** | `auto_download_media` | `always` \| `wifi_only` \| `never` | Téléchargement auto sur PWA / mobile |
+
+---
+
+## Annexe — Bibliothèques & Packages prévus pour la V2
+
+*(Principe : rester léger, éviter les frameworks JS lourds, et n'installer chaque package qu'au moment de la phase qui l'utilise.)*
+
+### Backend Python / Django
+
+| Package | Phase | Rôle exact |
+|---|---|---|
+| `django.utils.translation` *(natif Django)* | V2.0 | Internationalisation (`fr`/`en`), fichiers `.po`/`.mo`, traduction des vues, templates et emails |
+| `pywebpush` | V2.0 | Envoi de notifications bureau Web Push (protocole VAPID) vers le Service Worker |
+| `qrcode` *(+ `Pillow` déjà installé)* | V2.0 / V2.3 | Génération des QR Codes (partage de profil `@pseudo` et configuration 2FA) |
+| `markdown-it-py` + `nh3` | V2.1 | Rendu Markdown léger dans les messages + nettoyage HTML ultra-rapide (Rust) anti-XSS |
+| `django-storages[s3]` + `boto3` | V2.2 | Stockage des médias compatible S3 : **MinIO en local (Docker)**, Amazon S3 ou Cloudflare R2 en prod sans modifier le code métier |
+| `beautifulsoup4` | V2.2 | Extraction sécurisée des métadonnées OpenGraph pour les aperçus de liens (avec garde anti-SSRF) |
+| `djangorestframework-simplejwt` | V2.3 | Authentification JWT (access + refresh, rotation et révocation) pour la future app mobile |
+| `drf-spectacular` | V2.3 | Génération automatique du schéma OpenAPI 3 et de la documentation Swagger / ReDoc |
+| `django-cors-headers` | V2.3 | Gestion stricte des origines CORS pour les clients mobiles ou frontends externes |
+| `pyotp` | V2.3 | Génération et vérification des codes 2FA TOTP (Google Authenticator, Authy, etc.) |
+| `ruff` | V2.3 | Linter + formateur Python unique (remplace flake8 + black + isort) en local et en CI |
+| `sentry-sdk[django,celery]` | V2.3 | Suivi temps réel des erreurs Django/Celery et des performances en production |
+
+### Frontend & Navigateur *(APIs natives — zéro dépendance lourde)*
+
+| Technologie native | Phase | Rôle exact |
+|---|---|---|
+| `Web Audio API` + `MediaRecorder` | V2.0 / V2.1 | Sons de notification discrets, enregistrement de messages vocaux et dessin de waveform |
+| `WebRTC` *(+ `coturn` STUN/TURN en prod)* | V2.2 | Appels audio/vidéo 1-to-1, appels de groupe, partage d'écran et salons vocaux |
+| `Service Worker` + `IndexedDB` | V2.3 | PWA installable, réception Web Push et file d'attente hors-ligne (resync auto des points 🔴) |
