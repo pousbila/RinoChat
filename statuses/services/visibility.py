@@ -1,17 +1,17 @@
-"""Règles de visibilité des statuts (contacts, blocage, confidentialité, masquage)."""
+"""Règles de visibilité des statuts V2 (contacts, blocage, confidentialité granulaire, masquage)."""
 
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 from accounts.models import User
 from chat.services.conversation import get_contact_ids
-from core.enums import StatusVisibility
+from core.enums import StatusPrivacyMode, StatusVisibility
 from moderation.services.blocking import get_blocked_user_ids, is_blocked_between
 from statuses.models import Status, StatusExclusion
 
 
 def can_view_status(viewer: User, status_obj: Status) -> bool:
-    """Vérifie si `viewer` est autorisé à consulter `status_obj`."""
+    """Vérifie si `viewer` est autorisé à consulter `status_obj` (inclut confidentialité par statut)."""
     if status_obj.expires_at <= timezone.now():
         return False
     if status_obj.user_id == viewer.pk:
@@ -28,7 +28,14 @@ def can_view_status(viewer: User, status_obj: Status) -> bool:
     if StatusExclusion.objects.filter(user=status_obj.user, excluded_user=viewer).exists():
         return False
 
-    return viewer.pk in get_contact_ids(status_obj.user)
+    if viewer.pk not in get_contact_ids(status_obj.user):
+        return False
+
+    if status_obj.privacy_mode == StatusPrivacyMode.ONLY_SHARE_WITH:
+        return status_obj.allowed_users.filter(pk=viewer.pk).exists()
+    if status_obj.privacy_mode == StatusPrivacyMode.CONTACTS_EXCEPT:
+        return not status_obj.excluded_users.filter(pk=viewer.pk).exists()
+    return True
 
 
 def list_visible_statuses(viewer: User) -> QuerySet[Status]:
@@ -48,7 +55,17 @@ def list_visible_statuses(viewer: User) -> QuerySet[Status]:
             user_id__in=allowed_authors,
             expires_at__gt=timezone.now(),
         )
-        .exclude(user__settings__privacy_status_visibility=StatusVisibility.NOBODY, user_id__in=(allowed_authors - {viewer.pk}))
+        .exclude(
+            user__settings__privacy_status_visibility=StatusVisibility.NOBODY,
+            user_id__in=(allowed_authors - {viewer.pk}),
+        )
+        .filter(
+            Q(user=viewer)
+            | Q(privacy_mode=StatusPrivacyMode.CONTACTS)
+            | Q(privacy_mode=StatusPrivacyMode.ONLY_SHARE_WITH, allowed_users=viewer)
+            | (Q(privacy_mode=StatusPrivacyMode.CONTACTS_EXCEPT) & ~Q(excluded_users=viewer))
+        )
+        .distinct()
         .select_related("user")
         .prefetch_related("views")
         .order_by("-created_at")

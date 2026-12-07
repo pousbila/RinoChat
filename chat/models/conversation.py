@@ -54,6 +54,19 @@ class Conversation(models.Model):
     )
     invite_token = models.CharField(max_length=64, null=True, blank=True, unique=True)
     invite_expires_at = models.DateTimeField(null=True, blank=True)
+    disappearing_seconds = models.PositiveIntegerField(default=0)
+    slow_mode_seconds = models.PositiveIntegerField(default=0)
+    require_join_approval = models.BooleanField(default=False)
+    wallpaper = models.CharField(max_length=32, blank=True, default="")
+    e2e_enabled = models.BooleanField(default=False)
+    parent_community = models.ForeignKey(
+        "communities.Community",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="channels",
+    )
+    is_readonly_channel = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

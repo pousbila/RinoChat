@@ -14,8 +14,10 @@
   <title>{% block title %}RinoChat{% endblock %} — RinoChat</title>
 
   {% load static %}
-  {# Icône de l'onglet (logo Vesica) #}
+  {# Icône de l'onglet (logo Vesica) + Manifeste PWA V2.3 #}
   <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#00A8C6">
 
   {# Google Fonts : chargement des 4 polices configurables (AGENT.md §5) #}
   {# On les charge toutes pour que le changement de police soit instantané #}
@@ -105,6 +107,14 @@
   {# Loader global (logo animé affiché au submit des formulaires) #}
   {% include "partials/loader.html" %}
   <script src="{% static 'js/utils.js' %}" defer></script>
+  <script src="{% static 'js/offline-queue.js' %}" defer></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("/sw.js").catch(function () {});
+      });
+    }
+  </script>
 
   {# Bloc JS supplémentaire pour les pages spécifiques (WebSocket, etc.) #}
   {% block extra_js %}{% endblock %}

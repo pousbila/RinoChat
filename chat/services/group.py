@@ -9,8 +9,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import User
-from chat.models import Conversation, ConversationParticipant, Message
-from core.enums import ConversationType, GroupInvitePrivacy, ParticipantRole
+from chat.models import Conversation, ConversationParticipant, GroupJoinRequest, Message
+from core.enums import ConversationType, GroupInvitePrivacy, JoinRequestStatus, ParticipantRole
 from core.exceptions import BlockedUserError, DomainError, NotFoundError, PermissionDeniedError
 from moderation.services.blocking import is_blocked_between
 
@@ -203,6 +203,14 @@ def join_group_by_token(user: User, token: str) -> Conversation:
     if active_count >= MAX_GROUP_MEMBERS:
         raise DomainError(f"Le groupe a atteint la limite de {MAX_GROUP_MEMBERS} membres.")
 
+    if conversation.require_join_approval:
+        GroupJoinRequest.objects.update_or_create(
+            conversation=conversation,
+            user=user,
+            defaults={"status": JoinRequestStatus.PENDING},
+        )
+        return conversation
+
     if existing:
         existing.left_at = None
         existing.role = ParticipantRole.MEMBER
@@ -214,3 +222,32 @@ def join_group_by_token(user: User, token: str) -> Conversation:
             role=ParticipantRole.MEMBER,
         )
     return conversation
+
+
+@transaction.atomic
+def revoke_group_invite_token(conversation: Conversation, actor: User) -> None:
+    """Révoque le lien d'invitation d'un groupe en 1 clic (admin uniquement)."""
+    _assert_group_admin(conversation, actor)
+    conversation.invite_token = None
+    conversation.invite_expires_at = None
+    conversation.save(update_fields=["invite_token", "invite_expires_at"])
+
+
+@transaction.atomic
+def review_group_join_request(conversation: Conversation, actor: User, request_id, *, approve: bool) -> GroupJoinRequest:
+    """Approuve ou rejette une demande d'entrée sur lien d'invitation d'un groupe privé."""
+    _assert_group_admin(conversation, actor)
+    req = GroupJoinRequest.objects.select_related("user").filter(pk=request_id, conversation=conversation).first()
+    if req is None:
+        raise NotFoundError("Demande d'entrée introuvable.")
+
+    req.status = JoinRequestStatus.APPROVED if approve else JoinRequestStatus.REJECTED
+    req.reviewed_by = actor
+    req.save(update_fields=["status", "reviewed_by"])
+    if approve:
+        ConversationParticipant.objects.update_or_create(
+            conversation=conversation,
+            user=req.user,
+            defaults={"role": ParticipantRole.MEMBER, "left_at": None},
+        )
+    return req

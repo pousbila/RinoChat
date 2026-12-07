@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Appels — RinoChat{% endblock %}
+
+{% block content %}
+<div class="flex-1 overflow-y-auto p-6 bg-bg">
+  <div class="max-w-4xl mx-auto space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-text">Appels &amp; Salons vocaux</h1>
+        <p class="text-sm text-text-secondary">Audio, vidéo, partage d'écran et Huddles via WebRTC.</p>
+      </div>
+    </div>
+
+    {% if active_call_conv %}
+      <section class="bg-surface border border-border rounded-2xl p-5 shadow-sm space-y-4"
+               data-rc-call-stage
+               data-conversation-id="{{ active_call_conv }}"
+               data-call-type="{{ active_call_type }}"
+               data-stun-url="{{ stun_url }}">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="font-semibold text-text">Salle d'appel WebRTC ({{ active_call_type }})</h2>
+            <p class="text-xs text-primary" data-rc-call-status>Prêt à démarrer la connexion pair-à-pair</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-rc-call-connect class="btn btn-sm bg-primary hover:bg-primary-dark text-bubble-out-text border-none">Rejoindre / Appeler</button>
+            <button type="button" data-rc-call-mute class="btn btn-sm btn-ghost border border-border text-text">Couper micro</button>
+            <button type="button" data-rc-call-screen class="btn btn-sm btn-ghost border border-border text-text">Partager l'écran</button>
+            <button type="button" data-rc-call-hangup class="btn btn-sm bg-danger text-bubble-out-text border-none">Raccrocher</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="rounded-xl bg-bg border border-border overflow-hidden aspect-video flex items-center justify-center">
+            <video data-rc-local-video autoplay muted playsinline class="w-full h-full object-cover"></video>
+          </div>
+          <div class="rounded-xl bg-bg border border-border overflow-hidden aspect-video flex items-center justify-center">
+            <video data-rc-remote-video autoplay playsinline class="w-full h-full object-cover"></video>
+          </div>
+        </div>
+      </section>
+    {% endif %}
+
+    <section class="bg-surface border border-border rounded-2xl p-5 shadow-sm space-y-4">
+      <h2 class="font-semibold text-text">Lancer un nouvel appel</h2>
+      <form method="post" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="start_call">
+        <select name="conversation_id" required class="select select-bordered bg-surface-alt border-border text-text">
+          <option value="">Choisir une conversation…</option>
+          {% for c in conversations %}
+            <option value="{{ c.id }}">{{ c.name|default:"Discussion directe" }} ({{ c.get_type_display }})</option>
+          {% endfor %}
+        </select>
+        <select name="call_type" class="select select-bordered bg-surface-alt border-border text-text">
+          <option value="audio">Appel audio</option>
+          <option value="video">Appel vidéo</option>
+          <option value="huddle">Salon vocal (Huddle)</option>
+        </select>
+        <button type="submit" class="btn bg-primary hover:bg-primary-dark text-bubble-out-text border-none">Démarrer</button>
+      </form>
+    </section>
+
+    <section class="bg-surface border border-border rounded-2xl p-5 shadow-sm space-y-3">
+      <h2 class="font-semibold text-text">Historique des appels</h2>
+      {% if calls %}
+        <div class="divide-y divide-border">
+          {% for call in calls %}
+            <div class="py-3 flex items-center justify-between gap-3">
+              <div>
+                <p class="text-sm font-medium text-text">
+                  {{ call.conversation.name|default:"Conversation directe" }}
+                  <span class="badge badge-sm bg-primary-light text-primary border-none ml-1">{{ call.get_call_type_display }}</span>
+                </p>
+                <p class="text-xs text-text-secondary">
+                  Initié par {{ call.initiator.display_name }} · {{ call.get_status_display }} · {{ call.started_at|date:"d/m/Y H:i" }}
+                </p>
+              </div>
+              <div class="flex items-center gap-2">
+                <a href="/calls/?c={{ call.conversation_id }}&type={{ call.call_type }}" class="btn btn-xs bg-primary-light text-primary border-none">Ouvrir</a>
+                {% if call.status == 'ringing' or call.status == 'ongoing' %}
+                  <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="end_call">
+                    <input type="hidden" name="call_id" value="{{ call.id }}">
+                    <button type="submit" class="btn btn-xs bg-danger text-bubble-out-text border-none">Terminer</button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-sm text-text-secondary">Aucun appel enregistré pour le moment.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/calls.js' %}" defer></script>
+{% endblock %}

@@ -1,0 +1,57 @@
+name: RinoChat CI (V2)
+
+on:
+  push:
+    branches: ["main", "feat/*"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: rinochat_test
+          POSTGRES_USER: rinochat
+          POSTGRES_PASSWORD: rinochat_test_password
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+      redis:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Ruff lint
+        run: ruff check .
+      - name: Check migrations
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.test
+          SECRET_KEY: ci-secret-key-not-for-prod
+          DATABASE_URL: postgres://rinochat:rinochat_test_password@localhost:5432/rinochat_test
+        run: python manage.py makemigrations --check --dry-run
+      - name: Run pytest with coverage
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.test
+          SECRET_KEY: ci-secret-key-not-for-prod
+          DATABASE_URL: postgres://rinochat:rinochat_test_password@localhost:5432/rinochat_test
+        run: pytest --cov=accounts --cov=chat --cov=statuses --cov=communities --cov=moderation --cov-fail-under=75 -q

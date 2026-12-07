@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Modération &amp; Signalements — RinoChat{% endblock %}
+
+{% block content %}
+<div class="flex-1 overflow-y-auto p-6 bg-bg">
+  <div class="max-w-4xl mx-auto space-y-6">
+    <div>
+      <h1 class="text-2xl font-bold text-text">File de modération &amp; Audit</h1>
+      <p class="text-sm text-text-secondary">Traitement des signalements et journal des actions de modération.</p>
+    </div>
+
+    <section class="bg-surface border border-border rounded-2xl p-5 shadow-sm space-y-3">
+      <h2 class="font-semibold text-text">Signalements</h2>
+      {% for r in reports %}
+        <div class="p-3 rounded-xl bg-surface-alt border border-border flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-medium text-text">
+              {{ r.get_reason_display }} — <span class="badge badge-xs bg-primary-light text-primary border-none">{{ r.get_status_display }}</span>
+            </p>
+            <p class="text-xs text-text-secondary">
+              Signalé par {{ r.reporter.display_name }} {% if r.reported_user %}contre {{ r.reported_user.display_name }}{% endif %} · {{ r.created_at|date:"d/m/Y H:i" }}
+            </p>
+            {% if r.details %}<p class="text-xs text-text mt-1">{{ r.details }}</p>{% endif %}
+          </div>
+          {% if r.status == 'open' or r.status == 'reviewed' %}
+            <div class="flex gap-2">
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="report_id" value="{{ r.id }}">
+                <input type="hidden" name="status" value="resolved">
+                <button type="submit" class="btn btn-xs bg-primary text-bubble-out-text border-none">Résoudre</button>
+              </form>
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="report_id" value="{{ r.id }}">
+                <input type="hidden" name="status" value="dismissed">
+                <button type="submit" class="btn btn-xs btn-ghost border border-border text-text">Rejeter</button>
+              </form>
+            </div>
+          {% endif %}
+        </div>
+      {% empty %}
+        <p class="text-sm text-text-secondary">Aucun signalement en attente dans votre périmètre.</p>
+      {% endfor %}
+    </section>
+
+    <section class="bg-surface border border-border rounded-2xl p-5 shadow-sm space-y-2">
+      <h2 class="font-semibold text-text">Journal d'audit</h2>
+      {% for log in audit_logs %}
+        <p class="text-xs text-text-secondary">
+          <span class="font-mono text-text">{{ log.created_at|date:"d/m H:i" }}</span> —
+          <strong class="text-text">{{ log.actor.display_name|default:"Système" }}</strong> :
+          <code>{{ log.action }}</code> ({{ log.target_type }}) {{ log.details }}
+        </p>
+      {% empty %}
+        <p class="text-xs text-text-secondary">Aucune action enregistrée.</p>
+      {% endfor %}
+    </section>
+  </div>
+</div>
+{% endblock %}

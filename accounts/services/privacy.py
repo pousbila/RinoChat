@@ -54,6 +54,13 @@ def can_see_avatar(viewer: User, target: User) -> bool:
     return _check_privacy_level(viewer, target, level)
 
 
+def can_call_user(caller: User, callee: User) -> bool:
+    """Indique si `caller` est autorisé à initier un appel WebRTC vers `callee`."""
+    target_settings = _get_settings(callee)
+    level = target_settings.privacy_calls if target_settings else PrivacyLevel.CONTACTS
+    return _check_privacy_level(caller, callee, level)
+
+
 def can_exchange_read_receipts(user_a: User, user_b: User) -> bool:
     """Réciprocité WhatsApp : les accusés de lecture 🟢 requièrent l'accord des deux parties."""
     if user_a.pk == user_b.pk:

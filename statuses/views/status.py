@@ -11,16 +11,18 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import User
-from core.enums import StatusType
-from core.exceptions import DomainError
+from core.enums import StatusPrivacyMode, StatusType
+from core.exceptions import DomainError, PermissionDeniedError
 from statuses.models import Status
 from statuses.serializers.status import StatusCreateSerializer, StatusSerializer, StatusViewSerializer
 from statuses.services.status import (
     create_status,
+    delete_status,
     hide_statuses_from_contact,
     list_status_viewers,
     list_visible_statuses,
     record_status_view,
+    reply_to_status,
 )
 
 
@@ -75,6 +77,26 @@ class StatusHideContactAPIView(APIView):
         contact = get_object_or_404(User, pk=user_id)
         hide_statuses_from_contact(request.user, contact)
         return Response({"hidden_user_id": str(contact.id)}, status=status.HTTP_201_CREATED)
+
+
+class StatusDeleteAPIView(APIView):
+    """DELETE /api/statuses/<status_id>/ — suppression manuelle d'un statut actif par son auteur."""
+
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, status_id):
+        delete_status(request.user, status_id)
+        return Response({"deleted": True})
+
+
+class StatusReplyAPIView(APIView):
+    """POST /api/statuses/<status_id>/reply/ — répondre ou réagir directement à un statut."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, status_id):
+        msg = reply_to_status(request.user, status_id, request.data.get("content", ""))
+        return Response({"message_id": str(msg.id), "conversation_id": str(msg.conversation_id)}, status=201)
 
 
 class StatusFeedPageView(LoginRequiredMixin, View):
@@ -171,17 +193,28 @@ class StatusFeedPageView(LoginRequiredMixin, View):
         )
 
     def post(self, request):
-        media = request.FILES.get("media")
-        status_type = request.POST.get("type") or (StatusType.IMAGE if media else StatusType.TEXT)
+        action = request.POST.get("action", "create")
         try:
-            create_status(
-                request.user,
-                status_type=status_type,
-                content=request.POST.get("content", ""),
-                media_file=media,
-                background_color=request.POST.get("background_color", ""),
-            )
-            messages.success(request, "Statut publié pour 24 heures.")
-        except DomainError as exc:
+            if action == "delete_status":
+                delete_status(request.user, request.POST.get("status_id"))
+                messages.info(request, "Statut supprimé.")
+            elif action == "reply_status":
+                msg = reply_to_status(request.user, request.POST.get("status_id"), request.POST.get("content", ""))
+                messages.success(request, "Réponse envoyée en message privé.")
+                return redirect(f"/chat/?c={msg.conversation_id}")
+            else:
+                media = request.FILES.get("media")
+                status_type = request.POST.get("type") or (StatusType.IMAGE if media else StatusType.TEXT)
+                privacy_mode = request.POST.get("privacy_mode") or StatusPrivacyMode.CONTACTS
+                create_status(
+                    request.user,
+                    status_type=status_type,
+                    content=request.POST.get("content", ""),
+                    media_file=media,
+                    background_color=request.POST.get("background_color", ""),
+                    privacy_mode=privacy_mode,
+                )
+                messages.success(request, "Statut publié pour 24 heures.")
+        except (DomainError, PermissionDeniedError) as exc:
             messages.error(request, exc.message)
         return redirect("statuses:status-feed")

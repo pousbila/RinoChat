@@ -29,6 +29,7 @@ class ConversationParticipant(models.Model):
     marked_unread = models.BooleanField(default=False)
     draft_text = models.TextField(blank=True, default="")
     folder = models.CharField(max_length=32, blank=True, default="")
+    is_locked = models.BooleanField(default=False)
     joined_at = models.DateTimeField(auto_now_add=True)
     left_at = models.DateTimeField(null=True, blank=True)
 

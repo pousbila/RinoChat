@@ -18,6 +18,7 @@ from accounts.services.profile import update_profile
 from chat.services.conversation import get_or_create_direct_conversation
 from core.enums import AvailabilityStatus
 from core.exceptions import DomainError
+from core.services.qrcode_gen import generate_qr_svg
 
 
 class ProfileAPIView(APIView):
@@ -55,14 +56,17 @@ class ProfilePageView(LoginRequiredMixin, View):
 
     def _context(self, request, extra=None):
         public_link = None
+        public_qr_svg = None
         if request.user.handle:
             public_link = request.build_absolute_uri(
                 reverse("accounts:public-handle", kwargs={"handle": request.user.handle})
             )
+            public_qr_svg = generate_qr_svg(public_link)
         ctx = {
             "profile_user": request.user,
             "availability_choices": AvailabilityStatus.choices,
             "public_handle_url": public_link,
+            "public_qr_svg": public_qr_svg,
         }
         if extra:
             ctx.update(extra)

@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Sécurité, 2FA &amp; RGPD — RinoChat{% endblock %}
+
+{% block content %}
+<div class="flex-1 overflow-y-auto p-6 bg-bg">
+  <div class="max-w-3xl mx-auto space-y-6">
+    <div class="flex items-center justify-between">
+      <div>
+        <h1 class="text-2xl font-bold text-text">Sécurité avancée &amp; Données</h1>
+        <p class="text-sm text-text-secondary">2FA TOTP, verrouillage de chats, appareils actifs, export RGPD et Bots API.</p>
+      </div>
+      <a href="{% url 'accounts:settings' %}" class="btn btn-sm btn-ghost border border-border text-text">← Paramètres</a>
+    </div>
+
+    {# 1. 2FA TOTP #}
+    <section class="bg-surface border border-border rounded-2xl p-5 shadow-sm space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-semibold text-text">Double authentification (2FA TOTP)</h2>
+          <p class="text-xs text-text-secondary">Compatible Google Authenticator, Authy, 1Password.</p>
+        </div>
+        <span class="badge {% if user_settings.two_factor_enabled %}bg-primary text-bubble-out-text{% else %}bg-surface-alt text-text-secondary{% endif %} border-none">
+          {% if user_settings.two_factor_enabled %}Activée{% else %}Désactivée{% endif %}
+        </span>
+      </div>
+
+      {% if totp_setup %}
+        <div class="p-4 rounded-xl bg-surface-alt border border-border space-y-3">
+          <p class="text-xs text-text">Scannez ce QR Code ou saisissez la clé <code class="font-mono text-primary">{{ totp_setup.secret }}</code> :</p>
+          <div class="w-44 h-44 bg-surface p-2 rounded-xl border border-border">{{ totp_setup.qr_svg|safe }}</div>
+          <form method="post" class="flex gap-2 max-w-xs">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="enable_2fa">
+            <input type="text" name="code" placeholder="Code 6 chiffres" required class="input input-sm input-bordered bg-surface border-border text-text">
+            <button type="submit" class="btn btn-sm bg-primary text-bubble-out-text border-none">Valider</button>
+          </form>
+        </div>
+      {% endif %}
+
+      {% if backup_codes %}
+        <div class="p-4 rounded-xl bg-primary-light border border-primary/30 space-y-2">
+          <p class="text-xs font-semibold text-primary">Codes de secours (à conserver en lieu sûr, affichés une seule fois) :</p>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-xs text-text">
+            {% for c in backup_codes %}<span class="px-2 py-1 rounded bg-surface border border-border">{{ c }}</span>{% endfor %}
+          </div>
+        </div>
+      {% endif %}
+
+      <div class="flex gap-2">
+        {% if user_settings.two_factor_enabled %}
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="disable_2fa">
+            <button type="submit" class="btn btn-sm bg-danger text-bubble-out-text border-none">Désactiver la 2FA</button>
+          </form>
+        {% else %}
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="setup_2fa">
+            <button type="submit" class="btn btn-sm bg-primary text-bubble-out-text border-none">Configurer la 2FA</button>
+          </form>
+        {% endif %}
+      </div>
+    </section>
+
+    {# 2. Verrouillage de conversations (Chat Lock PIN) #}
+    <section class="bg-surface border border-border rounded-2xl p-5 shadow-sm space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-semibold text-text">Verrouillage de conversations (Chat Lock)</h2>
+          <p class="text-xs text-text-secondary">Protégez l'accès aux discussions sensibles par code PIN.</p>
+        </div>
+        <span class="badge {% if user_settings.chat_lock_enabled %}bg-primary text-bubble-out-text{% else %}bg-surface-alt text-text-secondary{% endif %} border-none">
+          {% if user_settings.chat_lock_enabled %}PIN défini{% else %}Inactif{% endif %}
+        </span>
+      </div>
+      <form method="post" class="flex flex-wrap gap-2 items-center">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="set_chat_lock">
+        <input type="password" name="pin" minlength="4" maxlength="12" placeholder="Nouveau code PIN (4–12 car.)" required
+               class="input input-sm input-bordered bg-surface-alt border-border text-text">
+        <button type="submit" class="btn btn-sm bg-primary text-bubble-out-text border-none">Enregistrer le PIN</button>
+      </form>
+      {% if user_settings.chat_lock_enabled %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="disable_chat_lock">
+          <button type="submit" class="btn btn-xs btn-ghost text-danger">Désactiver Chat Lock</button>
+        </form>
+      {% endif %}
+    </section>
+
+    {# 3. Appareils & Sessions actives #}
+    <section class="bg-surface border border-border rounded-2xl p-5 shadow-sm space-y-3">
+      <h2 class="font-semibold text-text">Appareils &amp; sessions actives</h2>
+      <div class="divide-y divide-border">
+        {% for s in sessions %}
+          <div class="py-2.5 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-sm font-medium text-text truncate">
+                {{ s.device_label }}
+                {% if s.session_key == current_session_key %}<span class="badge badge-xs bg-primary-light text-primary border-none ml-1">Cet appareil</span>{% endif %}
+              </p>
+              <p class="text-xs text-text-secondary">IP : {{ s.ip_address|default:"—" }} · Actif le {{ s.last_active_at|date:"d/m/Y H:i" }}</p>
+            </div>
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="revoke_session">
+              <input type="hidden" name="session_id" value="{{ s.id }}">
+              <button type="submit" class="btn btn-xs btn-ghost text-danger">Déconnecter</button>
+            </form>
+          </div>
+        {% empty %}
+          <p class="text-xs text-text-secondary">Aucune session active répertoriée.</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    {# 4. Export RGPD #}
+    <section class="bg-surface border border-border rounded-2xl p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="font-semibold text-text">Export RGPD de mes données</h2>
+        <p class="text-xs text-text-secondary">Téléchargez une archive ZIP (JSON) de votre profil, messages, statuts, communautés et réglages.</p>
+      </div>
+      <a href="{% url 'accounts:gdpr-export' %}" class="btn btn-sm bg-primary text-bubble-out-text border-none">Télécharger l'archive ZIP</a>
+    </section>
+
+    {# 5. Bots & Webhooks + Documentation API #}
+    <section class="bg-surface border border-border rounded-2xl p-5 shadow-sm space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-semibold text-text">Bots d'automatisation &amp; API Mobile</h2>
+          <p class="text-xs text-text-secondary">Créez un bot ou explorez la documentation OpenAPI / Swagger.</p>
+        </div>
+        <a href="/api/docs/" target="_blank" class="btn btn-xs bg-primary-light text-primary border-none">Swagger API Docs ↗</a>
+      </div>
+      {% if new_bot_token %}
+        <div class="p-3 rounded-xl bg-primary-light border border-primary/30">
+          <p class="text-xs font-semibold text-primary">Jeton secret du bot (en-tête <code>X-Bot-Token</code>) :</p>
+          <code class="text-xs font-mono break-all text-text">{{ new_bot_token }}</code>
+        </div>
+      {% endif %}
+      <form method="post" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create_bot">
+        <input type="text" name="bot_name" placeholder="Nom du bot (ex. AccueilBot)" required class="input input-sm input-bordered bg-surface-alt border-border text-text">
+        <input type="url" name="webhook_url" placeholder="Webhook URL (optionnel)" class="input input-sm input-bordered bg-surface-alt border-border text-text">
+        <button type="submit" class="btn btn-sm bg-primary text-bubble-out-text border-none">Créer un bot</button>
+      </form>
+      {% for bot in bots %}
+        <div class="text-xs text-text-secondary flex items-center justify-between pt-1">
+          <span><strong class="text-text">{{ bot.bot_user.display_name }}</strong> (@{{ bot.bot_user.handle }}) · prefix <code>{{ bot.token_prefix }}…</code></span>
+          <span>{{ bot.webhook_url|default:"Sans webhook" }}</span>
+        </div>
+      {% endfor %}
+    </section>
+  </div>
+</div>
+{% endblock %}

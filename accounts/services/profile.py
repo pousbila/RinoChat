@@ -29,6 +29,14 @@ ALLOWED_SETTINGS_FIELDS = {
     "privacy_avatar",
     "privacy_group_invite",
     "privacy_status_visibility",
+    "privacy_calls",
+    "privacy_forward_link",
+    "default_disappearing_seconds",
+    "dnd_start",
+    "dnd_end",
+    "notify_message_preview",
+    "chat_wallpaper",
+    "auto_download_media",
     "font_family",
 }
 

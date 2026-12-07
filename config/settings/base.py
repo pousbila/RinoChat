@@ -14,6 +14,7 @@ Variables d'environnement requises (voir .env.example) :
 """
 
 import os
+from datetime import timedelta
 from pathlib import Path
 
 import dj_database_url
@@ -66,7 +67,11 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
 
     # Packages tiers
+    "corsheaders",          # Gestion stricte des origines CORS (mobile/externe)
     "rest_framework",       # API REST (DRF)
+    "rest_framework_simplejwt",
+    "rest_framework_simplejwt.token_blacklist",
+    "drf_spectacular",      # Schéma OpenAPI 3 + Swagger UI
     "channels",             # WebSocket via Django Channels
     "django_celery_beat",   # Planificateur Celery (tâches périodiques en base)
 
@@ -86,6 +91,8 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     # Ajoute les en-têtes de sécurité HTTP (HSTS, XSS protection, etc.)
     "django.middleware.security.SecurityMiddleware",
+    # En-têtes CORS pour les clients API mobiles / externes
+    "corsheaders.middleware.CorsMiddleware",
     # Gestion des sessions utilisateur (cookie de session)
     "django.contrib.sessions.middleware.SessionMiddleware",
     # Normalisation des URLs (trailing slash, etc.)
@@ -215,8 +222,35 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # URL publique des fichiers uploadés par les utilisateurs (avatars, pièces jointes)
 MEDIA_URL = os.getenv("MEDIA_URL", "/media/")
-# Dossier de stockage des médias sur le serveur
+# Dossier de stockage des médias sur le serveur (ou S3/MinIO si USE_S3=True)
 MEDIA_ROOT = BASE_DIR / "media"
+USE_S3 = os.getenv("USE_S3", "False").lower() in ("true", "1", "yes")
+if USE_S3:
+    AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID", "")
+    AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY", "")
+    AWS_STORAGE_BUCKET_NAME = os.getenv("AWS_STORAGE_BUCKET_NAME", "rinochat-media")
+    AWS_S3_REGION_NAME = os.getenv("AWS_S3_REGION_NAME", "us-east-1")
+    AWS_S3_ENDPOINT_URL = os.getenv("AWS_S3_ENDPOINT_URL") or None
+    AWS_S3_FILE_OVERWRITE = False
+    AWS_DEFAULT_ACL = None
+    STORAGES = {
+        "default": {"BACKEND": "storages.backends.s3.S3Storage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+
+# CORS (API mobile / frontends externes)
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:8001").split(",")
+    if origin.strip()
+]
+CORS_ALLOW_CREDENTIALS = True
+
+# WebRTC STUN/TURN (appels audio/vidéo V2.2)
+WEBRTC_STUN_URL = os.getenv("WEBRTC_STUN_URL", "stun:stun.l.google.com:19302")
+WEBRTC_TURN_URL = os.getenv("WEBRTC_TURN_URL", "")
+WEBRTC_TURN_USERNAME = os.getenv("WEBRTC_TURN_USERNAME", "")
+WEBRTC_TURN_CREDENTIAL = os.getenv("WEBRTC_TURN_CREDENTIAL", "")
 
 # Type de clé primaire par défaut pour les modèles sans PK explicite
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -245,10 +279,10 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@rinchat.local")
 # ─────────────────────────────────────────────
 
 REST_FRAMEWORK = {
-    # Authentification via la session Django (cookie HttpOnly)
-    # Cohérent avec l'approche hybride Django templates + API
+    # Session Cookie HttpOnly (web) + Bearer JWT (mobile / bots)
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
     # Toutes les vues API nécessitent une authentification par défaut
     # Surcharger avec AllowAny sur les endpoints publics (register, login)
@@ -260,6 +294,22 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
     "EXCEPTION_HANDLER": "core.exceptions.custom_exception_handler",
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+}
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=14),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
+    "AUTH_HEADER_TYPES": ("Bearer",),
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "RinoChat API",
+    "DESCRIPTION": "API REST & temps réel RinoChat V2 (web & mobile).",
+    "VERSION": "2.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
 }
 
 # ─────────────────────────────────────────────

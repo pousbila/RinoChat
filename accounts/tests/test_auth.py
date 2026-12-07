@@ -34,7 +34,6 @@ from django.core.exceptions import ValidationError
 
 from accounts.services.auth import create_user
 
-
 # ══════════════════════════════════════════════════════════════
 # GROUPE 1 — Cas nominal (création réussie)
 # ══════════════════════════════════════════════════════════════
@@ -344,7 +343,6 @@ def test_create_user_normalise_email_en_minuscules():
 #   méthodes .post() avec data dict, etc.)
 # ══════════════════════════════════════════════════════════════
 
-import re
 
 from django.conf import settings
 from django.core import mail
@@ -457,7 +455,6 @@ def test_confirm_email_via_otp_active_le_compte(api_client, donnees_inscription_
     """
     AUTH-01 : saisir le bon OTP active is_email_verified.
     """
-    from accounts.models import User
 
     register_url = reverse("accounts:api-register")
     api_client.post(register_url, donnees_inscription_valides, format="json")
@@ -723,8 +720,8 @@ def test_verify_otp_correct_active_le_compte():
     """
     Un OTP correct active is_email_verified et efface l'OTP en base.
     """
-    from accounts.services.auth import send_email_otp, verify_email_otp
     from accounts.models import User
+    from accounts.services.auth import send_email_otp, verify_email_otp
 
     user = User.objects.create_user(
         username="otp1@example.com", email="otp1@example.com",
@@ -745,8 +742,9 @@ def test_verify_otp_incorrect_leve_exception():
     Un OTP incorrect doit lever une ValidationError.
     """
     from django.core.exceptions import ValidationError
-    from accounts.services.auth import send_email_otp, verify_email_otp
+
     from accounts.models import User
+    from accounts.services.auth import send_email_otp, verify_email_otp
 
     user = User.objects.create_user(
         username="otp2@example.com", email="otp2@example.com",
@@ -766,8 +764,9 @@ def test_verify_otp_expire_leve_exception():
     """
     from django.core.exceptions import ValidationError
     from django.utils import timezone
-    from accounts.services.auth import send_email_otp, verify_email_otp
+
     from accounts.models import User
+    from accounts.services.auth import send_email_otp, verify_email_otp
 
     user = User.objects.create_user(
         username="otp3@example.com", email="otp3@example.com",
@@ -844,6 +843,7 @@ def test_login_redirige_vers_verify_otp_si_email_non_verifie():
     Se connecter avec un email non vérifié redirige vers /accounts/verify-otp/.
     """
     from django.test import Client
+
     from accounts.models import User
     client = Client()
 

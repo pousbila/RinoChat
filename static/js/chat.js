@@ -382,6 +382,19 @@
         }
       } else if (evt.type === "message.read" && evt.payload && evt.payload.message_ids) {
         markDotsRead(evt.payload.message_ids);
+      } else if (evt.type === "message.reaction" && evt.payload) {
+        var rBox = container.querySelector('[data-msg-reactions="' + evt.payload.message_id + '"]');
+        if (rBox && Array.isArray(evt.payload.reactions)) {
+          rBox.innerHTML = evt.payload.reactions.map(function (r) {
+            return '<span class="px-1.5 py-0.5 rounded-full bg-surface border border-border text-[11px]">' + escapeHtml(r.emoji) + " " + r.count + "</span>";
+          }).join("");
+        }
+      } else if (evt.type === "message.edited" && evt.payload) {
+        var editedNode = container.querySelector('[data-message-id="' + evt.payload.message_id + '"] [data-msg-text]');
+        if (editedNode) editedNode.textContent = evt.payload.content || "";
+      } else if (evt.type === "message.deleted" && evt.payload) {
+        var delNode = container.querySelector('[data-message-id="' + evt.payload.message_id + '"] [data-msg-text]');
+        if (delNode) delNode.innerHTML = '<span class="italic opacity-75">Message supprimé</span>';
       } else if (evt.type === "typing.start" && evt.sender_id && evt.sender_id !== currentUserId) {
         typingUsers.set(evt.sender_id, (evt.payload && evt.payload.display_name) || "Quelqu'un");
         renderTypingBanner();
@@ -396,8 +409,158 @@
     },
   });
 
+  // ── 4. Interactions V2.1 (réactions, réponse, édition, suppression, favoris, vue unique, vocaux) ──
+  var replyBanner = document.querySelector("[data-rc-reply-banner]");
+  var replyAuthor = document.querySelector("[data-rc-reply-banner-author]");
+  var replyText = document.querySelector("[data-rc-reply-banner-text]");
+  var replyInput = document.querySelector("[data-rc-reply-input]");
+  var replyClear = document.querySelector("[data-rc-reply-clear]");
+
+  function clearReply() {
+    if (replyInput) replyInput.value = "";
+    if (replyBanner) { replyBanner.classList.add("hidden"); replyBanner.classList.remove("flex"); }
+  }
+  if (replyClear) replyClear.addEventListener("click", clearReply);
+
+  container.addEventListener("click", function (ev) {
+    var reactBtn = ev.target.closest("[data-rc-react]");
+    if (reactBtn) {
+      fetch("/api/chat/messages/" + reactBtn.getAttribute("data-rc-react") + "/react/", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken") },
+        body: JSON.stringify({ emoji: reactBtn.getAttribute("data-emoji") }),
+      }).catch(function () {});
+      return;
+    }
+    var repBtn = ev.target.closest("[data-rc-reply]");
+    if (repBtn && replyInput && replyBanner) {
+      replyInput.value = repBtn.getAttribute("data-rc-reply");
+      if (replyAuthor) replyAuthor.textContent = "Réponse à " + (repBtn.getAttribute("data-reply-author") || "");
+      if (replyText) replyText.textContent = repBtn.getAttribute("data-reply-snippet") || "";
+      replyBanner.classList.remove("hidden");
+      replyBanner.classList.add("flex");
+      if (input) input.focus();
+      return;
+    }
+    var starBtn = ev.target.closest("[data-rc-star]");
+    if (starBtn) {
+      fetch("/api/chat/messages/" + starBtn.getAttribute("data-rc-star") + "/star/", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "X-CSRFToken": getCookie("csrftoken") },
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (window.RinoChat.toast) window.RinoChat.toast(d.starred ? "Ajouté aux favoris ⭐" : "Retiré des favoris", "info");
+      }).catch(function () {});
+      return;
+    }
+    var editBtn = ev.target.closest("[data-rc-edit]");
+    if (editBtn) {
+      var mid = editBtn.getAttribute("data-rc-edit");
+      var curEl = container.querySelector('[data-message-id="' + mid + '"] [data-msg-text]');
+      var nextTxt = window.prompt("Modifier le message (fenêtre 15 min) :", curEl ? curEl.textContent.trim() : "");
+      if (nextTxt && nextTxt.trim()) {
+        fetch("/api/chat/messages/" + mid + "/", {
+          method: "PATCH",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken") },
+          body: JSON.stringify({ content: nextTxt.trim() }),
+        }).catch(function () {});
+      }
+      return;
+    }
+    var delBtn = ev.target.closest("[data-rc-delete]");
+    if (delBtn) {
+      var delId = delBtn.getAttribute("data-rc-delete");
+      var scope = delBtn.getAttribute("data-scope") || "me";
+      fetch("/api/chat/messages/" + delId + "/?scope=" + encodeURIComponent(scope), {
+        method: "DELETE",
+        credentials: "same-origin",
+        headers: { "X-CSRFToken": getCookie("csrftoken") },
+      }).then(function (r) {
+        if (r.ok && scope === "me") {
+          var row = container.querySelector('[data-message-id="' + delId + '"]');
+          if (row) row.remove();
+        }
+      }).catch(function () {});
+      return;
+    }
+    var voBtn = ev.target.closest("[data-rc-view-once]");
+    if (voBtn) {
+      fetch("/api/chat/messages/" + voBtn.getAttribute("data-rc-view-once") + "/view-once/", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "X-CSRFToken": getCookie("csrftoken") },
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d.attachment_url) {
+          window.open(d.attachment_url, "_blank", "noopener");
+          voBtn.textContent = "👁️ Média vue unique ouvert";
+        } else if (window.RinoChat.toast) {
+          window.RinoChat.toast("Ce média vue unique a déjà été consulté.", "error");
+        }
+      }).catch(function () {});
+      return;
+    }
+    var spdBtn = ev.target.closest("[data-rc-audio-speed]");
+    if (spdBtn) {
+      var aud = spdBtn.parentNode && spdBtn.parentNode.querySelector("[data-rc-audio]");
+      if (aud) {
+        var speeds = [1, 1.5, 2];
+        var nextSpd = speeds[(speeds.indexOf(aud.playbackRate) + 1) % speeds.length];
+        aud.playbackRate = nextSpd;
+        spdBtn.textContent = nextSpd + "x";
+      }
+    }
+  });
+
+  // Enregistrement vocal in-app (MediaRecorder)
+  var voiceBtn = document.querySelector("[data-rc-voice-btn]");
+  var mediaRecorder = null;
+  var voiceChunks = [];
+  if (voiceBtn && navigator.mediaDevices && window.MediaRecorder) {
+    voiceBtn.addEventListener("click", function () {
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+        voiceBtn.textContent = "🎙️";
+        return;
+      }
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+        voiceChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+        var startedAt = Date.now();
+        mediaRecorder.ondataavailable = function (e) { if (e.data.size > 0) voiceChunks.push(e.data); };
+        mediaRecorder.onstop = function () {
+          stream.getTracks().forEach(function (t) { t.stop(); });
+          var blob = new Blob(voiceChunks, { type: "audio/webm" });
+          var fd = new FormData();
+          fd.append("attachment", blob, "voice.webm");
+          fd.append("is_voice", "1");
+          fd.append("voice_duration_seconds", String(Math.max(1, Math.round((Date.now() - startedAt) / 1000))));
+          fetch("/api/chat/conversations/" + conversationId + "/messages/", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "X-CSRFToken": getCookie("csrftoken") },
+            body: fd,
+          }).then(function (r) { if (r.ok) window.location.reload(); }).catch(function () {});
+        };
+        mediaRecorder.start();
+        voiceBtn.textContent = "⏹️";
+      }).catch(function () {
+        if (window.RinoChat.toast) window.RinoChat.toast("Accès au microphone refusé.", "error");
+      });
+    });
+  }
+
   if (input) {
     input.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowUp" && !input.value.trim()) {
+        var myMsgs = container.querySelectorAll('[data-sender-id="' + currentUserId + '"] [data-rc-edit]');
+        if (myMsgs.length) {
+          e.preventDefault();
+          myMsgs[myMsgs.length - 1].click();
+        }
+        return;
+      }
       if (e.key === "Enter" && !enterToSend) {
         if (e.ctrlKey || e.metaKey) {
           e.preventDefault();
@@ -425,8 +588,9 @@
   if (form && input) {
     form.addEventListener("submit", function (event) {
       var hasFile = fileInput && fileInput.files && fileInput.files.length > 0;
+      var hasReply = replyInput && replyInput.value;
       var text = input.value.trim();
-      if (!hasFile && text) {
+      if (!hasFile && !hasReply && text) {
         event.preventDefault();
         var sent = socket.sendEvent("message.new", { content: text });
         if (sent) {
@@ -434,16 +598,20 @@
           window.clearTimeout(draftTimeout);
           socket.sendEvent("typing.stop", {});
         } else {
+          var failedId = "failed-" + Date.now();
           appendMessage({
-            id: "failed-" + Date.now(),
+            id: failedId,
             sender_id: currentUserId,
             content: text,
             status: "failed",
             created_at: new Date().toISOString(),
           });
+          if (window.RinoChat.OfflineQueue) {
+            window.RinoChat.OfflineQueue.enqueue(conversationId, text, failedId);
+          }
           input.value = "";
           if (window.RinoChat.toast) {
-            window.RinoChat.toast("Connexion perdue : message non envoyé.", "error");
+            window.RinoChat.toast("Hors-ligne : message mis en file d'attente (resync auto).", "info");
           }
         }
       }

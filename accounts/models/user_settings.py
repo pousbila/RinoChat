@@ -6,6 +6,7 @@ from django.conf import settings
 from django.db import models
 
 from core.enums import (
+    AutoDownloadMode,
     FontFamily,
     GroupInvitePrivacy,
     LanguageChoice,
@@ -59,6 +60,23 @@ class UserSettings(models.Model):
     )
     read_receipts_enabled = models.BooleanField(default=True)
     enter_to_send = models.BooleanField(default=True)
+    privacy_calls = models.CharField(
+        max_length=16, choices=PrivacyLevel.choices, default=PrivacyLevel.CONTACTS
+    )
+    privacy_forward_link = models.CharField(
+        max_length=16, choices=PrivacyLevel.choices, default=PrivacyLevel.EVERYONE
+    )
+    default_disappearing_seconds = models.PositiveIntegerField(default=0)
+    chat_lock_enabled = models.BooleanField(default=False)
+    chat_lock_pin_hash = models.CharField(max_length=128, null=True, blank=True)
+    two_factor_enabled = models.BooleanField(default=False)
+    dnd_start = models.TimeField(null=True, blank=True)
+    dnd_end = models.TimeField(null=True, blank=True)
+    notify_message_preview = models.BooleanField(default=True)
+    chat_wallpaper = models.CharField(max_length=32, default="default")
+    auto_download_media = models.CharField(
+        max_length=16, choices=AutoDownloadMode.choices, default=AutoDownloadMode.ALWAYS
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

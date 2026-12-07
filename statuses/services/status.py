@@ -11,7 +11,7 @@ from django.db.models import QuerySet
 from django.utils import timezone
 
 from accounts.models import User
-from core.enums import StatusType
+from core.enums import StatusPrivacyMode, StatusType
 from core.exceptions import DomainError, PermissionDeniedError
 from core.validators import (
     MAX_STATUS_IMAGE_BYTES,
@@ -37,10 +37,18 @@ def create_status(
     content: str | None = None,
     media_file: Any = None,
     background_color: str | None = None,
+    duration_seconds: int | None = None,
+    privacy_mode: str = StatusPrivacyMode.CONTACTS,
+    allowed_user_ids: list | None = None,
+    excluded_user_ids: list | None = None,
 ) -> Status:
-    """Publie un statut texte (≤ 700 car.), image (≤ 10 Mo) ou vidéo (≤ 50 Mo) valable 24h."""
+    """Publie un statut texte (≤ 700 car.), image (≤ 10 Mo) ou vidéo (≤ 50 Mo / 30s) valable 24h."""
     if status_type not in StatusType.values:
         raise DomainError("Type de statut invalide (text, image ou video).")
+    if privacy_mode not in StatusPrivacyMode.values:
+        raise DomainError("Mode de confidentialité de statut invalide.")
+    if duration_seconds is not None and (duration_seconds < 1 or duration_seconds > 30):
+        raise DomainError("La durée d'un statut vidéo ne peut pas dépasser 30 secondes.")
 
     cleaned_content = (content or "").strip()
     media_url = None
@@ -64,15 +72,59 @@ def create_status(
         storage_path = default_storage.save(build_uuid_storage_path("statuses", safe_ext), media_file)
         media_url = default_storage.url(storage_path)
 
-    return Status.objects.create(
+    status_obj = Status.objects.create(
         user=user,
         type=status_type,
         content=cleaned_content or None,
         media_url=media_url,
         media_storage_path=storage_path,
         background_color=(background_color or "").strip()[:20] or None,
+        duration_seconds=duration_seconds,
+        privacy_mode=privacy_mode,
         expires_at=timezone.now() + timedelta(hours=STATUS_TTL_HOURS),
     )
+    if privacy_mode == StatusPrivacyMode.ONLY_SHARE_WITH and allowed_user_ids:
+        status_obj.allowed_users.set(User.objects.filter(pk__in=allowed_user_ids))
+    elif privacy_mode == StatusPrivacyMode.CONTACTS_EXCEPT and excluded_user_ids:
+        status_obj.excluded_users.set(User.objects.filter(pk__in=excluded_user_ids))
+    return status_obj
+
+
+@transaction.atomic
+def delete_status(user: User, status_id) -> bool:
+    """Suppression manuelle d'un statut actif par son auteur avant les 24h."""
+    st = Status.objects.filter(pk=status_id).first()
+    if st is None:
+        raise DomainError("Statut introuvable.")
+    if st.user_id != user.pk:
+        raise PermissionDeniedError("Seul l'auteur peut supprimer ce statut.")
+    if st.media_storage_path:
+        try:
+            default_storage.delete(st.media_storage_path)
+        except Exception:
+            logger.warning("Impossible de supprimer le fichier média du statut %s", st.id)
+    st.delete()
+    return True
+
+
+@transaction.atomic
+def reply_to_status(viewer: User, status_id, content: str):
+    """Répond ou réagit directement à un statut en envoyant un message privé à son auteur."""
+    from chat.services.conversation import get_or_create_direct_conversation
+    from chat.services.message import send_message
+
+    st = Status.objects.select_related("user").filter(pk=status_id).first()
+    if st is None or not can_view_status(viewer, st):
+        raise PermissionDeniedError("Vous ne pouvez pas répondre à ce statut.")
+    if st.user_id == viewer.pk:
+        raise DomainError("Vous ne pouvez pas répondre à votre propre statut.")
+    cleaned = (content or "").strip()
+    if not cleaned:
+        raise DomainError("Votre réponse ne peut pas être vide.")
+
+    conv = get_or_create_direct_conversation(viewer, st.user)
+    snippet = (st.content or f"Statut {st.get_type_display()}")[:60]
+    return send_message(conv, viewer, content=f"↩️ Statut « {snippet} » : {cleaned}")
 
 
 @transaction.atomic
@@ -136,9 +188,11 @@ __all__ = [
     "can_view_status",
     "create_status",
     "delete_expired_statuses",
+    "delete_status",
     "hide_statuses_from_contact",
     "list_status_viewers",
     "list_visible_statuses",
     "record_status_view",
+    "reply_to_status",
     "unhide_statuses_from_contact",
 ]

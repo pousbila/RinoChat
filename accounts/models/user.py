@@ -11,7 +11,7 @@ import uuid
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
-from core.enums import AvailabilityStatus
+from core.enums import AvailabilityStatus, PlatformRole
 
 
 class User(AbstractUser):
@@ -37,6 +37,15 @@ class User(AbstractUser):
     login_locked_until = models.DateTimeField(null=True, blank=True)
     email_otp = models.CharField(max_length=6, null=True, blank=True)
     email_otp_expires_at = models.DateTimeField(null=True, blank=True)
+    platform_role = models.CharField(
+        max_length=24, choices=PlatformRole.choices, default=PlatformRole.USER
+    )
+    is_verified = models.BooleanField(default=False)
+    is_bot = models.BooleanField(default=False)
+    bot_token_hash = models.CharField(max_length=128, null=True, blank=True, unique=True)
+    totp_secret = models.CharField(max_length=64, null=True, blank=True)
+    totp_backup_codes = models.JSONField(default=list, blank=True)
+    public_e2e_key = models.TextField(null=True, blank=True)
 
     class Meta:
         db_table = "accounts_user"

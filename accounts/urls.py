@@ -1,4 +1,4 @@
-"""URL routes de l'app accounts (auth, profil, paramètres, suppression)."""
+"""URL routes de l'app accounts (auth, profil, paramètres, sécurité 2FA/ChatLock/RGPD/Bots, suppression)."""
 
 from django.urls import path
 
@@ -18,6 +18,15 @@ from accounts.views.auth import (
     VerifyEmailOtpView,
 )
 from accounts.views.profile import ProfileAPIView, ProfilePageView, PublicHandleRedirectView
+from accounts.views.security import (
+    BotSendMessageAPIView,
+    BotWebhookAPIView,
+    ChatLockAPIView,
+    DeviceSessionsAPIView,
+    GdprExportDownloadView,
+    SecurityPageView,
+    TwoFactorAPIView,
+)
 from accounts.views.settings import (
     AccountDeletionAPIView,
     AccountDeletionPageView,
@@ -39,6 +48,8 @@ urlpatterns = [
     path("profile/", ProfilePageView.as_view(), name="profile"),
     path("u/<str:handle>/", PublicHandleRedirectView.as_view(), name="public-handle"),
     path("settings/", SettingsPageView.as_view(), name="settings"),
+    path("security/", SecurityPageView.as_view(), name="security"),
+    path("security/gdpr-export/", GdprExportDownloadView.as_view(), name="gdpr-export"),
     path("delete-account/", AccountDeletionPageView.as_view(), name="delete-account"),
     path("api/register/", RegisterView.as_view(), name="api-register"),
     path("api/login/", LoginView.as_view(), name="api-login"),
@@ -47,5 +58,10 @@ urlpatterns = [
     path("api/password-reset/<uidb64>/<token>/", PasswordResetConfirmView.as_view(), name="api-password-reset-confirm"),
     path("api/profile/", ProfileAPIView.as_view(), name="api-profile"),
     path("api/settings/", SettingsAPIView.as_view(), name="api-settings"),
+    path("api/security/2fa/", TwoFactorAPIView.as_view(), name="api-2fa"),
+    path("api/security/chat-lock/", ChatLockAPIView.as_view(), name="api-chat-lock"),
+    path("api/security/sessions/", DeviceSessionsAPIView.as_view(), name="api-sessions"),
+    path("api/bots/", BotWebhookAPIView.as_view(), name="api-bots"),
+    path("api/bots/send/", BotSendMessageAPIView.as_view(), name="api-bots-send"),
     path("api/delete-account/", AccountDeletionAPIView.as_view(), name="api-delete-account"),
 ]

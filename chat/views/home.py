@@ -130,6 +130,7 @@ def chat_home(request):
                     request.user,
                     content=request.POST.get("content", ""),
                     attachment=request.FILES.get("attachment"),
+                    reply_to_id=request.POST.get("reply_to_id") or None,
                 )
                 return redirect(f"/chat/?c={conv.id}")
             except DomainError as exc:

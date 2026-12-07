@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Hors connexion — RinoChat{% endblock %}
+{% block body %}
+<main class="min-h-screen flex items-center justify-center bg-bg p-6">
+  <div class="max-w-md w-full bg-surface border border-border rounded-2xl p-8 text-center shadow-sm space-y-4">
+    <h1 class="text-xl font-bold text-text">Mode hors-ligne</h1>
+    <p class="text-sm text-text-secondary">
+      Votre connexion réseau est temporairement indisponible. Vos messages en attente seront resynchronisés automatiquement dès le retour en ligne.
+    </p>
+    <a href="/chat/" class="btn bg-primary hover:bg-primary-dark text-bubble-out-text border-none">Réessayer</a>
+  </div>
+</main>
+{% endblock %}

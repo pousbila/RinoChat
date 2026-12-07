@@ -33,14 +33,30 @@ class MessageListCreateAPIView(APIView):
 
     @method_decorator(ratelimit(key="user", rate="60/m", method="POST", block=True))
     def post(self, request, conversation_id):
+        from django.utils.dateparse import parse_datetime
+
         conversation = get_user_conversation(request.user, conversation_id)
         serializer = MessageCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        raw_sched = request.data.get("scheduled_for")
+        sched_dt = parse_datetime(raw_sched) if raw_sched else None
+        raw_lat = request.data.get("location_lat")
+        raw_lng = request.data.get("location_lng")
+        raw_dur = request.data.get("voice_duration_seconds")
         message = send_message(
             conversation,
             request.user,
             content=serializer.validated_data.get("content"),
             attachment=serializer.validated_data.get("attachment"),
+            reply_to_id=request.data.get("reply_to_id") or None,
+            is_voice=str(request.data.get("is_voice", "")).lower() in ("1", "true", "yes"),
+            voice_duration_seconds=int(raw_dur) if raw_dur else None,
+            is_view_once=str(request.data.get("is_view_once", "")).lower() in ("1", "true", "yes"),
+            is_silent=str(request.data.get("is_silent", "")).lower() in ("1", "true", "yes"),
+            scheduled_for=sched_dt,
+            location_lat=float(raw_lat) if raw_lat not in (None, "") else None,
+            location_lng=float(raw_lng) if raw_lng not in (None, "") else None,
+            location_label=request.data.get("location_label", ""),
         )
         return Response(MessageSerializer(message).data, status=status.HTTP_201_CREATED)
 

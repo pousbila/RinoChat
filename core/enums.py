@@ -101,3 +101,55 @@ class AvailabilityStatus(models.TextChoices):
     AVAILABLE = "available", "Disponible"
     BUSY = "busy", "Occupé"
     DND = "dnd", "Ne pas déranger"
+
+
+class AutoDownloadMode(models.TextChoices):
+    ALWAYS = "always", "Toujours"
+    WIFI_ONLY = "wifi_only", "Wi-Fi uniquement"
+    NEVER = "never", "Jamais"
+
+
+class PlatformRole(models.TextChoices):
+    USER = "user", "Utilisateur"
+    SUPPORT = "support", "Support"
+    PLATFORM_MODERATOR = "platform_moderator", "Modérateur plateforme"
+
+
+class StatusPrivacyMode(models.TextChoices):
+    CONTACTS = "contacts", "Mes contacts"
+    CONTACTS_EXCEPT = "contacts_except", "Mes contacts sauf…"
+    ONLY_SHARE_WITH = "only_share_with", "Partager uniquement avec…"
+
+
+class CallType(models.TextChoices):
+    AUDIO = "audio", "Audio"
+    VIDEO = "video", "Vidéo"
+    HUDDLE = "huddle", "Salon vocal"
+
+
+class CallStatus(models.TextChoices):
+    RINGING = "ringing", "Sonnerie"
+    ONGOING = "ongoing", "En cours"
+    ENDED = "ended", "Terminé"
+    MISSED = "missed", "Manqué"
+    DECLINED = "declined", "Refusé"
+
+
+class ReportReason(models.TextChoices):
+    SPAM = "spam", "Spam / Publicité"
+    HARASSMENT = "harassment", "Harcèlement"
+    ABUSE = "abuse", "Contenu abusif"
+    OTHER = "other", "Autre"
+
+
+class ReportStatus(models.TextChoices):
+    OPEN = "open", "Ouvert"
+    REVIEWED = "reviewed", "En cours"
+    RESOLVED = "resolved", "Résolu"
+    DISMISSED = "dismissed", "Rejeté"
+
+
+class JoinRequestStatus(models.TextChoices):
+    PENDING = "pending", "En attente"
+    APPROVED = "approved", "Approuvée"
+    REJECTED = "rejected", "Refusée"

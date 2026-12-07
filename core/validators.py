@@ -26,6 +26,10 @@ ATTACHMENT_MIMES = {
     "audio/ogg",
     "audio/mp4",
     "audio/x-m4a",
+    "audio/webm",
+    "audio/wav",
+    "video/webm",
+    "video/mp4",
 }
 
 FORBIDDEN_EXTENSIONS = {".html", ".htm", ".svg", ".js", ".exe", ".sh", ".bat", ".php", ".py"}
@@ -53,7 +57,12 @@ def detect_mime_from_header(uploaded_file) -> str:
     if header.startswith(b"ID3") or header[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
         return "audio/mpeg"
     if header.startswith(b"\x1a\x45\xdf\xa3"):
+        ctype = (getattr(uploaded_file, "content_type", "") or "").lower()
+        if ctype.startswith("audio/"):
+            return "audio/webm"
         return "video/webm"
+    if header.startswith(b"RIFF") and header[8:12] == b"WAVE":
+        return "audio/wav"
     if len(header) >= 12 and header[4:8] == b"ftyp":
         brand = header[8:12]
         if brand.startswith(b"M4A"):

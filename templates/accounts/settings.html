@@ -138,7 +138,7 @@
               {% endfor %}
             </select>
           </div>
-          <div class="form-control sm:col-span-2">
+          <div class="form-control">
             <label class="label" for="privacy_status_visibility"><span class="label-text text-text text-sm font-medium">Visibilité de mes statuts 24h</span></label>
             <select id="privacy_status_visibility" name="privacy_status_visibility" class="select select-bordered bg-surface-alt border-border text-text rounded-xl">
               {% for val, label in status_visibility_choices %}
@@ -146,7 +146,70 @@
               {% endfor %}
             </select>
           </div>
+          <div class="form-control">
+            <label class="label" for="privacy_calls"><span class="label-text text-text text-sm font-medium">Qui peut m'appeler (WebRTC)</span></label>
+            <select id="privacy_calls" name="privacy_calls" class="select select-bordered bg-surface-alt border-border text-text rounded-xl">
+              {% for val, label in privacy_levels %}
+                <option value="{{ val }}" {% if user_settings.privacy_calls == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-control">
+            <label class="label" for="privacy_forward_link"><span class="label-text text-text text-sm font-medium">Lien de profil sur transferts</span></label>
+            <select id="privacy_forward_link" name="privacy_forward_link" class="select select-bordered bg-surface-alt border-border text-text rounded-xl">
+              {% for val, label in privacy_levels %}
+                <option value="{{ val }}" {% if user_settings.privacy_forward_link == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-control">
+            <label class="label" for="default_disappearing_seconds"><span class="label-text text-text text-sm font-medium">Messages éphémères par défaut</span></label>
+            <select id="default_disappearing_seconds" name="default_disappearing_seconds" class="select select-bordered bg-surface-alt border-border text-text rounded-xl">
+              {% for val, label in disappearing_choices %}
+                <option value="{{ val }}" {% if user_settings.default_disappearing_seconds == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
         </div>
+      </div>
+
+      <!-- Médias, Fond d'écran & Ne pas déranger (V2) -->
+      <div class="bg-surface border border-border rounded-2xl p-6 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-semibold text-text">Confort, Médias &amp; Sécurité V2</h2>
+          <a href="{% url 'accounts:security' %}" class="btn btn-xs bg-primary-light text-primary border-none">2FA, Chat Lock &amp; RGPD →</a>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="form-control">
+            <label class="label" for="chat_wallpaper"><span class="label-text text-text text-sm font-medium">Fond d'écran par défaut</span></label>
+            <select id="chat_wallpaper" name="chat_wallpaper" class="select select-bordered bg-surface-alt border-border text-text rounded-xl">
+              {% for val, label in wallpaper_choices %}
+                <option value="{{ val }}" {% if user_settings.chat_wallpaper == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-control">
+            <label class="label" for="auto_download_media"><span class="label-text text-text text-sm font-medium">Téléchargement auto des médias</span></label>
+            <select id="auto_download_media" name="auto_download_media" class="select select-bordered bg-surface-alt border-border text-text rounded-xl">
+              {% for val, label in auto_download_choices %}
+                <option value="{{ val }}" {% if user_settings.auto_download_media == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-control">
+            <label class="label" for="dnd_start"><span class="label-text text-text text-sm font-medium">Ne pas déranger — Début</span></label>
+            <input id="dnd_start" name="dnd_start" type="time" value="{{ user_settings.dnd_start|time:'H:i' }}" class="input input-bordered bg-surface-alt border-border text-text rounded-xl">
+          </div>
+          <div class="form-control">
+            <label class="label" for="dnd_end"><span class="label-text text-text text-sm font-medium">Ne pas déranger — Fin</span></label>
+            <input id="dnd_end" name="dnd_end" type="time" value="{{ user_settings.dnd_end|time:'H:i' }}" class="input input-bordered bg-surface-alt border-border text-text rounded-xl">
+          </div>
+        </div>
+        <input type="hidden" name="notify_message_preview_present" value="1">
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" name="notify_message_preview" class="toggle toggle-sm toggle-primary" {% if user_settings.notify_message_preview %}checked{% endif %}>
+          <span class="text-sm text-text">Afficher l'aperçu du texte dans les notifications Web Push</span>
+        </label>
       </div>
 
       <div class="flex justify-end">

@@ -15,6 +15,7 @@ from accounts.serializers.settings import AccountDeletionSerializer, UserSetting
 from accounts.services.account_deletion import request_account_deletion
 from accounts.services.profile import get_user_settings, update_settings
 from core.enums import (
+    AutoDownloadMode,
     FontFamily,
     GroupInvitePrivacy,
     LanguageChoice,
@@ -81,6 +82,19 @@ class SettingsPageView(LoginRequiredMixin, View):
             "privacy_levels": PrivacyLevel.choices,
             "group_invite_choices": GroupInvitePrivacy.choices,
             "status_visibility_choices": StatusVisibility.choices,
+            "auto_download_choices": AutoDownloadMode.choices,
+            "disappearing_choices": [
+                (0, "Désactivé"),
+                (86400, "24 heures"),
+                (604800, "7 jours"),
+                (7776000, "90 jours"),
+            ],
+            "wallpaper_choices": [
+                ("default", "Neutre RinoChat"),
+                ("ocean", "Brume Cyan"),
+                ("dots", "Points subtils"),
+                ("minimal", "Épuré"),
+            ],
         }
         if extra:
             ctx.update(extra)
@@ -107,6 +121,18 @@ class SettingsPageView(LoginRequiredMixin, View):
             "privacy_avatar": request.POST.get("privacy_avatar"),
             "privacy_group_invite": request.POST.get("privacy_group_invite"),
             "privacy_status_visibility": request.POST.get("privacy_status_visibility"),
+            "privacy_calls": request.POST.get("privacy_calls"),
+            "privacy_forward_link": request.POST.get("privacy_forward_link"),
+            "default_disappearing_seconds": int(request.POST.get("default_disappearing_seconds") or 0)
+            if "default_disappearing_seconds" in request.POST
+            else None,
+            "notify_message_preview": request.POST.get("notify_message_preview") == "on"
+            if "notify_message_preview_present" in request.POST
+            else None,
+            "chat_wallpaper": request.POST.get("chat_wallpaper"),
+            "auto_download_media": request.POST.get("auto_download_media"),
+            "dnd_start": request.POST.get("dnd_start") or None if "dnd_start" in request.POST else None,
+            "dnd_end": request.POST.get("dnd_end") or None if "dnd_end" in request.POST else None,
         }
         filtered = {k: v for k, v in payload.items() if v is not None}
         try:
