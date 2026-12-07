@@ -50,6 +50,50 @@
         </div>
 
         <div class="form-control">
+          <label class="label" for="handle">
+            <span class="label-text text-text font-medium">Identifiant public (@pseudo)</span>
+            <span class="label-text-alt text-text-secondary">Partageable sans révéler votre email</span>
+          </label>
+          <div class="join w-full">
+            <span class="join-item flex items-center px-3 bg-surface-alt border border-r-0 border-border text-text-secondary font-semibold rounded-l-xl">@</span>
+            <input id="handle" name="handle" type="text" maxlength="30" placeholder="arnaud_dev"
+                   value="{{ profile_user.handle|default:'' }}"
+                   class="input input-bordered join-item w-full bg-surface-alt border-border text-text focus:border-primary focus:bg-surface rounded-r-xl">
+          </div>
+          {% if errors.handle %}
+            <span class="text-xs text-danger mt-1">{{ errors.handle|first }}</span>
+          {% endif %}
+          {% if public_handle_url %}
+            <div class="mt-2 flex items-center gap-2 text-xs text-text-secondary">
+              <span class="truncate font-mono">{{ public_handle_url }}</span>
+              <button type="button" onclick="navigator.clipboard && navigator.clipboard.writeText('{{ public_handle_url|escapejs }}'); window.RinoChat && window.RinoChat.toast('Lien de profil copié !', 'success');"
+                      class="btn btn-xs bg-primary-light text-primary border-none rounded-lg shrink-0">Copier le lien</button>
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="form-control">
+            <label class="label" for="availability_status">
+              <span class="label-text text-text font-medium">Disponibilité</span>
+            </label>
+            <select id="availability_status" name="availability_status" class="select select-bordered bg-surface-alt border-border text-text rounded-xl">
+              {% for val, label in availability_choices %}
+                <option value="{{ val }}" {% if profile_user.availability_status == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-control">
+            <label class="label" for="status_message">
+              <span class="label-text text-text font-medium">Statut court</span>
+            </label>
+            <input id="status_message" name="status_message" type="text" maxlength="80" placeholder="Ex : En réunion"
+                   value="{{ profile_user.status_message|default:'' }}"
+                   class="input input-bordered bg-surface-alt border-border text-text focus:border-primary focus:bg-surface rounded-xl">
+          </div>
+        </div>
+
+        <div class="form-control">
           <label class="label" for="email">
             <span class="label-text text-text font-medium">Email (non modifiable en V1)</span>
           </label>

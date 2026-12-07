@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr"
+<html lang="{{ request.LANGUAGE_CODE|default:'fr' }}"
       {# data-theme : applique le mode clair/sombre via les variables CSS de base.css #}
       data-theme="{% if request.user.is_authenticated and request.user.settings %}{{ request.user.settings.theme }}{% else %}light{% endif %}"
       {# data-font : applique la police choisie dans les paramètres utilisateur #}

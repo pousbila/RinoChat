@@ -11,15 +11,24 @@ import uuid
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
+from core.enums import AvailabilityStatus
+
 
 class User(AbstractUser):
-    """Utilisateur RinoChat identifié par email."""
+    """Utilisateur RinoChat identifié par email et identifiant public @handle."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(unique=True)
+    handle = models.CharField(max_length=32, unique=True, null=True, blank=True)
     display_name = models.CharField(max_length=50)
     avatar_url = models.URLField(null=True, blank=True)
     bio = models.CharField(max_length=139, null=True, blank=True)
+    availability_status = models.CharField(
+        max_length=20,
+        choices=AvailabilityStatus.choices,
+        default=AvailabilityStatus.AVAILABLE,
+    )
+    status_message = models.CharField(max_length=80, null=True, blank=True)
     is_email_verified = models.BooleanField(default=False)
     last_seen_at = models.DateTimeField(null=True, blank=True)
     is_online = models.BooleanField(default=False)

@@ -24,6 +24,11 @@ class ConversationParticipant(models.Model):
     )
     role = models.CharField(max_length=16, choices=ParticipantRole.choices, null=True, blank=True)
     muted_until = models.DateTimeField(null=True, blank=True)
+    is_pinned = models.BooleanField(default=False)
+    is_archived = models.BooleanField(default=False)
+    marked_unread = models.BooleanField(default=False)
+    draft_text = models.TextField(blank=True, default="")
+    folder = models.CharField(max_length=32, blank=True, default="")
     joined_at = models.DateTimeField(auto_now_add=True)
     left_at = models.DateTimeField(null=True, blank=True)
 
@@ -36,6 +41,7 @@ class ConversationParticipant(models.Model):
         ]
         indexes = [
             models.Index(fields=["user", "left_at"], name="idx_participant_user_active"),
+            models.Index(fields=["user", "is_archived", "is_pinned"], name="idx_participant_org"),
         ]
 
     def __str__(self):

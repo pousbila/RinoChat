@@ -17,7 +17,7 @@ from accounts.views.auth import (
     ResendOtpView,
     VerifyEmailOtpView,
 )
-from accounts.views.profile import ProfileAPIView, ProfilePageView
+from accounts.views.profile import ProfileAPIView, ProfilePageView, PublicHandleRedirectView
 from accounts.views.settings import (
     AccountDeletionAPIView,
     AccountDeletionPageView,
@@ -37,6 +37,7 @@ urlpatterns = [
     path("verify-otp/", VerifyEmailOtpView.as_view(), name="verify-otp"),
     path("resend-otp/", ResendOtpView.as_view(), name="resend-otp"),
     path("profile/", ProfilePageView.as_view(), name="profile"),
+    path("u/<str:handle>/", PublicHandleRedirectView.as_view(), name="public-handle"),
     path("settings/", SettingsPageView.as_view(), name="settings"),
     path("delete-account/", AccountDeletionPageView.as_view(), name="delete-account"),
     path("api/register/", RegisterView.as_view(), name="api-register"),

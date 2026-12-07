@@ -141,6 +141,7 @@ def send_message(
         status=MessageStatus.SENT,
     )
     Conversation.objects.filter(pk=conversation.pk).update(updated_at=timezone.now())
+    ConversationParticipant.objects.filter(conversation=conversation, user=sender).update(draft_text="")
 
     if broadcast:
         payload = serialize_message_payload(message)
@@ -189,7 +190,20 @@ def mark_messages_delivered(conversation: Conversation, user: User, *, broadcast
 
 @transaction.atomic
 def mark_messages_read(conversation: Conversation, user: User, *, broadcast: bool = True) -> list[str]:
-    """Passe en `read` tous les messages non lus d'autres participants."""
+    """Passe en `read` les messages non lus (respecte la réciprocité read_receipts_enabled)."""
+    from accounts.services.privacy import can_exchange_read_receipts
+
+    ConversationParticipant.objects.filter(conversation=conversation, user=user).update(marked_unread=False)
+
+    if conversation.type == ConversationType.DIRECT:
+        other = (
+            conversation.direct_user_high
+            if conversation.direct_user_low_id == user.pk
+            else conversation.direct_user_low
+        )
+        if other and not can_exchange_read_receipts(user, other):
+            return []
+
     qs = Message.objects.filter(
         conversation=conversation,
         status__in=[MessageStatus.SENT, MessageStatus.DELIVERED],

@@ -4,9 +4,12 @@ from django.urls import path
 
 from chat.views.conversation import (
     ConversationDetailAPIView,
+    ConversationDraftAPIView,
     ConversationListCreateAPIView,
     ConversationMuteAPIView,
+    ConversationOrganizationAPIView,
     MessageSearchAPIView,
+    SavedMessagesAPIView,
 )
 from chat.views.group import (
     GroupInviteCreateAPIView,
@@ -27,6 +30,9 @@ urlpatterns = [
     path("conversations/", ConversationListCreateAPIView.as_view(), name="conversation-list"),
     path("conversations/<uuid:conversation_id>/", ConversationDetailAPIView.as_view(), name="conversation-detail"),
     path("conversations/<uuid:conversation_id>/mute/", ConversationMuteAPIView.as_view(), name="conversation-mute"),
+    path("conversations/<uuid:conversation_id>/draft/", ConversationDraftAPIView.as_view(), name="conversation-draft"),
+    path("conversations/<uuid:conversation_id>/organize/", ConversationOrganizationAPIView.as_view(), name="conversation-organize"),
+    path("saved/", SavedMessagesAPIView.as_view(), name="saved-messages"),
     path("conversations/<uuid:conversation_id>/messages/", MessageListCreateAPIView.as_view(), name="message-list"),
     path("conversations/<uuid:conversation_id>/read/", MarkReadAPIView.as_view(), name="message-read"),
     path("conversations/<uuid:conversation_id>/delivered/", MarkDeliveredAPIView.as_view(), name="message-delivered"),

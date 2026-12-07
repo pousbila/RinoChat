@@ -40,6 +40,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
         self.user_group_name = f"user_{user.id}"
         await self.channel_layer.group_add(self.group_name, self.channel_name)
         await self.channel_layer.group_add(self.user_group_name, self.channel_name)
+        await self._set_user_presence(user.pk, is_online=True)
         await self.accept()
 
     async def disconnect(self, close_code):
@@ -47,6 +48,9 @@ class ChatConsumer(AsyncWebsocketConsumer):
             await self.channel_layer.group_discard(self.group_name, self.channel_name)
         if hasattr(self, "user_group_name"):
             await self.channel_layer.group_discard(self.user_group_name, self.channel_name)
+        user = self.scope.get("user")
+        if user and user.is_authenticated:
+            await self._set_user_presence(user.pk, is_online=False)
 
     async def receive(self, text_data=None, bytes_data=None):
         if not text_data or len(text_data.encode("utf-8")) > MAX_WS_PAYLOAD_BYTES:
@@ -202,3 +206,9 @@ class ChatConsumer(AsyncWebsocketConsumer):
     def _mark_read(self, conversation_id: str, user):
         conversation = Conversation.objects.get(pk=conversation_id)
         return mark_messages_read(conversation, user, broadcast=False)
+
+    @database_sync_to_async
+    def _set_user_presence(self, user_id, *, is_online: bool):
+        from accounts.models import User
+
+        User.objects.filter(pk=user_id).update(is_online=is_online, last_seen_at=timezone.now())

@@ -16,15 +16,23 @@
     <form method="post" action="{% url 'accounts:settings' %}" class="space-y-6">
       {% csrf_token %}
 
-      <!-- Apparence -->
+      <!-- Apparence & Langue -->
       <div class="bg-surface border border-border rounded-2xl p-6 shadow-sm space-y-4">
-        <h2 class="text-lg font-semibold text-text">Apparence</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <h2 class="text-lg font-semibold text-text">Apparence &amp; Langue</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div class="form-control">
             <label class="label" for="theme"><span class="label-text text-text font-medium">Thème</span></label>
             <select id="theme" name="theme" class="select select-bordered bg-surface-alt border-border text-text rounded-xl">
               {% for val, label in themes %}
                 <option value="{{ val }}" {% if user_settings.theme == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-control">
+            <label class="label" for="language"><span class="label-text text-text font-medium">Langue</span></label>
+            <select id="language" name="language" class="select select-bordered bg-surface-alt border-border text-text rounded-xl">
+              {% for val, label in languages %}
+                <option value="{{ val }}" {% if user_settings.language == val %}selected{% endif %}>{{ label }}</option>
               {% endfor %}
             </select>
           </div>
@@ -36,6 +44,16 @@
               {% endfor %}
             </select>
           </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          <label class="flex items-center gap-3 cursor-pointer p-2 rounded-xl hover:bg-surface-alt">
+            <input type="checkbox" name="read_receipts_enabled" class="checkbox checkbox-sm checkbox-primary" {% if user_settings.read_receipts_enabled %}checked{% endif %}>
+            <span class="text-sm text-text">Accusés de lecture (points verts réciproques)</span>
+          </label>
+          <label class="flex items-center gap-3 cursor-pointer p-2 rounded-xl hover:bg-surface-alt">
+            <input type="checkbox" name="enter_to_send" class="checkbox checkbox-sm checkbox-primary" {% if user_settings.enter_to_send %}checked{% endif %}>
+            <span class="text-sm text-text">Touche Entrée pour envoyer</span>
+          </label>
         </div>
       </div>
 

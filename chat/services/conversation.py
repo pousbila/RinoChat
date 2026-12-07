@@ -4,7 +4,7 @@ from datetime import timedelta
 from uuid import UUID
 
 from django.db import transaction
-from django.db.models import Count, Prefetch, QuerySet
+from django.db.models import BooleanField, Count, Exists, OuterRef, Prefetch, QuerySet, Value
 from django.utils import timezone
 
 from accounts.models import User
@@ -12,6 +12,9 @@ from chat.models import Conversation, ConversationParticipant, Message
 from core.enums import ConversationType, MessageStatus
 from core.exceptions import BlockedUserError, DomainError, NotFoundError
 from moderation.services.blocking import get_blocked_user_ids, is_blocked_between
+
+MAX_PINNED_CONVERSATIONS = 5
+MAX_DRAFT_LENGTH = 4096
 
 MUTE_DURATIONS = {
     "8h": timedelta(hours=8),
@@ -53,11 +56,44 @@ def get_or_create_direct_conversation(user_a: User, user_b: User) -> Conversatio
     return conversation
 
 
-def list_user_conversations(user: User, *, conv_type: str | None = None) -> QuerySet[Conversation]:
-    """Liste les conversations actives de `user`, optimisées contre N+1."""
+@transaction.atomic
+def get_or_create_saved_messages(user: User) -> Conversation:
+    """Retourne (ou crée) l'espace personnel « Messages enregistrés » (chat avec soi-même)."""
+    existing = Conversation.objects.for_user(user).filter(type=ConversationType.SAVED).first()
+    if existing:
+        return existing
+
+    conversation = Conversation.objects.create(
+        type=ConversationType.SAVED,
+        name="Messages enregistrés",
+        created_by=user,
+    )
+    ConversationParticipant.objects.create(
+        conversation=conversation,
+        user=user,
+        role=None,
+    )
+    return conversation
+
+
+def list_user_conversations(
+    user: User,
+    *,
+    conv_type: str | None = None,
+    archived: bool | None = False,
+    folder: str | None = None,
+) -> QuerySet[Conversation]:
+    """Liste les conversations actives de `user`, épinglées en tête, filtrables par archive/dossier."""
+    part_filter = ConversationParticipant.objects.filter(
+        conversation_id=OuterRef("pk"),
+        user=user,
+        left_at__isnull=True,
+    )
     qs = Conversation.objects.for_user(user).select_related(
         "direct_user_low",
         "direct_user_high",
+        "direct_user_low__settings",
+        "direct_user_high__settings",
         "pinned_message",
         "pinned_message__sender",
     ).prefetch_related(
@@ -68,7 +104,89 @@ def list_user_conversations(user: User, *, conv_type: str | None = None) -> Quer
     )
     if conv_type:
         qs = qs.filter(type=conv_type)
-    return qs.order_by("-updated_at")
+    if archived is True:
+        qs = qs.filter(participants__user=user, participants__left_at__isnull=True, participants__is_archived=True)
+    elif archived is False:
+        qs = qs.filter(participants__user=user, participants__left_at__isnull=True, participants__is_archived=False)
+    if folder is not None and folder.strip():
+        qs = qs.filter(participants__user=user, participants__left_at__isnull=True, participants__folder__iexact=folder.strip())
+
+    qs = qs.annotate(
+        user_is_pinned=Exists(part_filter.filter(is_pinned=True)),
+    )
+    return qs.distinct().order_by("-user_is_pinned", "-updated_at")
+
+
+def _get_active_participant(user: User, conversation: Conversation) -> ConversationParticipant:
+    participant = ConversationParticipant.objects.filter(
+        conversation=conversation,
+        user=user,
+        left_at__isnull=True,
+    ).first()
+    if participant is None:
+        raise NotFoundError("Participation introuvable.")
+    return participant
+
+
+@transaction.atomic
+def toggle_pin_conversation(user: User, conversation: Conversation) -> ConversationParticipant:
+    """Épingle ou désépingle une conversation en haut de la liste (maximum 5 épinglées)."""
+    participant = _get_active_participant(user, conversation)
+    if not participant.is_pinned:
+        pinned_count = ConversationParticipant.objects.filter(
+            user=user,
+            left_at__isnull=True,
+            is_pinned=True,
+        ).count()
+        if pinned_count >= MAX_PINNED_CONVERSATIONS:
+            raise DomainError(
+                f"Vous ne pouvez pas épingler plus de {MAX_PINNED_CONVERSATIONS} conversations.",
+                code="max_pinned_reached",
+            )
+    participant.is_pinned = not participant.is_pinned
+    participant.save(update_fields=["is_pinned"])
+    return participant
+
+
+@transaction.atomic
+def toggle_archive_conversation(user: User, conversation: Conversation) -> ConversationParticipant:
+    """Archive ou désarchive une conversation (désépingle automatiquement si archivée)."""
+    participant = _get_active_participant(user, conversation)
+    participant.is_archived = not participant.is_archived
+    if participant.is_archived and participant.is_pinned:
+        participant.is_pinned = False
+    participant.save(update_fields=["is_archived", "is_pinned"])
+    return participant
+
+
+@transaction.atomic
+def toggle_mark_unread(user: User, conversation: Conversation, *, unread: bool | None = None) -> ConversationParticipant:
+    """Marque manuellement une conversation comme non lue (ou lue)."""
+    participant = _get_active_participant(user, conversation)
+    participant.marked_unread = (not participant.marked_unread) if unread is None else bool(unread)
+    participant.save(update_fields=["marked_unread"])
+    return participant
+
+
+@transaction.atomic
+def save_draft(user: User, conversation: Conversation, text: str) -> ConversationParticipant:
+    """Sauvegarde le brouillon synchronisé d'une conversation."""
+    participant = _get_active_participant(user, conversation)
+    participant.draft_text = (text or "")[:MAX_DRAFT_LENGTH]
+    participant.save(update_fields=["draft_text"])
+    return participant
+
+
+@transaction.atomic
+def set_conversation_folder(user: User, conversation: Conversation, folder_name: str) -> ConversationParticipant:
+    """Assigne une conversation à un dossier personnalisé (vide pour retirer du dossier)."""
+    participant = _get_active_participant(user, conversation)
+    cleaned = (folder_name or "").strip()
+    if len(cleaned) > 32:
+        raise DomainError("Le nom du dossier ne peut pas dépasser 32 caractères.")
+    participant.folder = cleaned
+    participant.save(update_fields=["folder"])
+    return participant
 
 
 def get_user_conversation(user: User, conversation_id: UUID | str) -> Conversation:
@@ -152,6 +270,24 @@ def get_unread_counts(user: User) -> dict:
             groups_unread += cnt
         elif ctype == ConversationType.COMMUNITY:
             communities_unread += cnt
+
+    # Inclut les conversations marquées manuellement comme non lues
+    manual_rows = ConversationParticipant.objects.filter(
+        user=user,
+        left_at__isnull=True,
+        is_archived=False,
+        marked_unread=True,
+    ).values_list("conversation_id", "conversation__type")
+    for cid, ctype in manual_rows:
+        if cid not in per_conversation:
+            per_conversation[cid] = 1
+            total_unread += 1
+            if ctype == ConversationType.DIRECT:
+                direct_unread += 1
+            elif ctype == ConversationType.GROUP:
+                groups_unread += 1
+            elif ctype == ConversationType.COMMUNITY:
+                communities_unread += 1
 
     return {
         "per_conversation": per_conversation,

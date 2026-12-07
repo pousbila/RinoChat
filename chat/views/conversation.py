@@ -16,9 +16,15 @@ from chat.serializers.conversation import (
 from chat.serializers.message import MessageSerializer
 from chat.services.conversation import (
     get_or_create_direct_conversation,
+    get_or_create_saved_messages,
     get_user_conversation,
     list_user_conversations,
     mute_conversation,
+    save_draft,
+    set_conversation_folder,
+    toggle_archive_conversation,
+    toggle_mark_unread,
+    toggle_pin_conversation,
 )
 from chat.services.search import search_messages
 
@@ -80,3 +86,47 @@ class MessageSearchAPIView(APIView):
         query = request.query_params.get("q", "")
         results = search_messages(request.user, query)[:50]
         return Response({"query": query, "results": MessageSerializer(results, many=True).data})
+
+
+class ConversationDraftAPIView(APIView):
+    """PATCH sauvegarde le brouillon synchronisé d'une conversation."""
+
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, conversation_id):
+        conversation = get_user_conversation(request.user, conversation_id)
+        participant = save_draft(request.user, conversation, str(request.data.get("draft_text", "")))
+        return Response({"draft_text": participant.draft_text})
+
+
+class ConversationOrganizationAPIView(APIView):
+    """POST actions d'organisation sur une conversation (pin, archive, unread, folder)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, conversation_id):
+        conversation = get_user_conversation(request.user, conversation_id)
+        action = request.data.get("action")
+        if action == "pin":
+            p = toggle_pin_conversation(request.user, conversation)
+            return Response({"is_pinned": p.is_pinned})
+        if action == "archive":
+            p = toggle_archive_conversation(request.user, conversation)
+            return Response({"is_archived": p.is_archived})
+        if action == "unread":
+            p = toggle_mark_unread(request.user, conversation)
+            return Response({"marked_unread": p.marked_unread})
+        if action == "folder":
+            p = set_conversation_folder(request.user, conversation, str(request.data.get("folder", "")))
+            return Response({"folder": p.folder})
+        return Response({"error": "Action inconnue."}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class SavedMessagesAPIView(APIView):
+    """GET retourne ou crée l'espace Messages enregistrés."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        conv = get_or_create_saved_messages(request.user)
+        return Response(ConversationDetailSerializer(conv, context={"request": request}).data)

@@ -101,6 +101,8 @@ MIDDLEWARE = [
     # Middleware custom : met à jour User.last_seen_at à chaque requête HTTP
     # Défini dans core/middleware/last_seen.py
     "core.middleware.last_seen.LastSeenMiddleware",
+    # Middleware i18n : applique UserSettings.language (fr / en)
+    "core.middleware.locale.UserLocaleMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -189,7 +191,11 @@ PASSWORD_RESET_TIMEOUT = 60 * 60
 # Internationalisation
 # ─────────────────────────────────────────────
 
-LANGUAGE_CODE = "fr-fr"
+LANGUAGE_CODE = "fr"
+LANGUAGES = [
+    ("fr", "Français"),
+    ("en", "English"),
+]
 # UTC en base pour éviter les ambiguïtés de fuseau horaire.
 # La conversion en heure locale se fait dans les templates si nécessaire.
 TIME_ZONE = "UTC"

@@ -7,6 +7,7 @@ class ConversationType(models.TextChoices):
     DIRECT = "direct", "Direct"
     GROUP = "group", "Groupe"
     COMMUNITY = "community", "Communauté"
+    SAVED = "saved", "Messages enregistrés"
 
 
 class ParticipantRole(models.TextChoices):
@@ -89,3 +90,14 @@ class FontFamily(models.TextChoices):
 class ThemeMode(models.TextChoices):
     LIGHT = "light", "Clair"
     DARK = "dark", "Sombre"
+
+
+class LanguageChoice(models.TextChoices):
+    FR = "fr", "Français"
+    EN = "en", "English"
+
+
+class AvailabilityStatus(models.TextChoices):
+    AVAILABLE = "available", "Disponible"
+    BUSY = "busy", "Occupé"
+    DND = "dnd", "Ne pas déranger"

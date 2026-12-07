@@ -1,17 +1,40 @@
 /**
- * chat.js — Temps réel WebSocket, points colorés de lecture (rouge/orange/vert),
- * frappe et recherche en temps réel dans les conversations et messages.
+ * chat.js — Temps réel WebSocket V2.0 :
+ *  - Recherche live dans les conversations + messages
+ *  - Points colorés de lecture (rouge / orange / vert)
+ *  - Frappe multi-utilisateurs (max 3 noms)
+ *  - Brouillons synchronisés (PATCH /api/chat/conversations/<id>/draft/)
+ *  - Prévisualisation média avant envoi
+ *  - Titre d'onglet dynamique "(N) RinoChat" + son discret Web Audio API
+ *  - Raccourcis clavier (Ctrl+K, Échap)
  */
 (function () {
   "use strict";
 
-  // ── 1. Recherche en temps réel dans les chats (filtrage instantané + API messages) ──
+  function getCookie(name) {
+    var m = document.cookie.match("(^|;)\\s*" + name + "\\s*=\\s*([^;]+)");
+    return m ? decodeURIComponent(m.pop()) : "";
+  }
+
+  // ── 1. Recherche live & Raccourci Ctrl+K ──
   var searchInput = document.querySelector("[data-rc-chat-search]");
   var convList = document.querySelector("[data-rc-conv-list]");
   var emptyFilterEl = document.querySelector("[data-rc-conv-empty]");
   var liveMsgBox = document.querySelector("[data-rc-live-search-results]");
   var liveMsgList = document.querySelector("[data-rc-live-search-list]");
   var searchDebounce = null;
+
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && searchInput) {
+      e.preventDefault();
+      searchInput.focus();
+      searchInput.select();
+    } else if (e.key === "Escape" && searchInput && document.activeElement === searchInput) {
+      searchInput.value = "";
+      searchInput.dispatchEvent(new Event("input"));
+      searchInput.blur();
+    }
+  });
 
   if (searchInput && convList) {
     searchInput.addEventListener("input", function () {
@@ -64,7 +87,52 @@
     });
   }
 
-  // ── 2. Chat temps réel WebSocket + points colorés (rouge / orange / vert) ──
+  // ── 2. Prévisualisation média avant envoi ──
+  var fileInput = document.querySelector("[data-rc-file-input]");
+  var previewBox = document.querySelector("[data-rc-media-preview]");
+  var previewImg = document.querySelector("[data-rc-preview-img]");
+  var previewName = document.querySelector("[data-rc-preview-name]");
+  var previewSize = document.querySelector("[data-rc-preview-size]");
+  var previewClear = document.querySelector("[data-rc-preview-clear]");
+
+  function clearMediaPreview() {
+    if (fileInput) fileInput.value = "";
+    if (previewBox) {
+      previewBox.classList.add("hidden");
+      previewBox.classList.remove("flex");
+    }
+    if (previewImg) {
+      previewImg.src = "";
+      previewImg.classList.add("hidden");
+    }
+  }
+
+  if (fileInput && previewBox) {
+    fileInput.addEventListener("change", function () {
+      var file = fileInput.files && fileInput.files[0];
+      if (!file) { clearMediaPreview(); return; }
+      previewBox.classList.remove("hidden");
+      previewBox.classList.add("flex");
+      if (previewName) previewName.textContent = file.name;
+      if (previewSize) {
+        var kb = Math.round(file.size / 1024);
+        previewSize.textContent = kb >= 1024 ? (kb / 1024).toFixed(1) + " Mo" : kb + " Ko";
+      }
+      if (previewImg && file.type && file.type.indexOf("image/") === 0) {
+        var reader = new FileReader();
+        reader.onload = function (ev) {
+          previewImg.src = ev.target.result;
+          previewImg.classList.remove("hidden");
+        };
+        reader.readAsDataURL(file);
+      } else if (previewImg) {
+        previewImg.classList.add("hidden");
+      }
+    });
+    if (previewClear) previewClear.addEventListener("click", clearMediaPreview);
+  }
+
+  // ── 3. Chat temps réel WebSocket, titre dynamique, son, frappe multi-utilisateurs, brouillons ──
   var container = document.querySelector("[data-rc-chat-messages]");
   var form = document.querySelector("[data-rc-message-form]");
   var input = document.querySelector("[data-rc-message-input]");
@@ -74,6 +142,36 @@
 
   var conversationId = container.getAttribute("data-conversation-id");
   var currentUserId = container.getAttribute("data-current-user-id");
+  var notifySoundEnabled = container.getAttribute("data-notify-sound") === "1";
+  var enterToSend = container.getAttribute("data-enter-to-send") !== "0";
+  var baseDocTitle = document.title.replace(/^\(\d+\+?\)\s*/, "");
+  var unreadTotal = parseInt(container.getAttribute("data-initial-unread") || "0", 10) || 0;
+
+  function updateTabTitle(count) {
+    unreadTotal = Math.max(0, count);
+    document.title = unreadTotal > 0 ? "(" + (unreadTotal > 99 ? "99+" : unreadTotal) + ") " + baseDocTitle : baseDocTitle;
+  }
+  updateTabTitle(unreadTotal);
+
+  function playNotificationBeep() {
+    if (!notifySoundEnabled) return;
+    try {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      var ctx = new AudioCtx();
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(720, ctx.currentTime);
+      gain.gain.setValueAtTime(0.06, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.16);
+    } catch (e) {}
+  }
+
   if (!conversationId || !window.RinoChat || !window.RinoChat.Socket) return;
 
   var knownIds = new Set();
@@ -83,6 +181,27 @@
   var lastMessageId = container.getAttribute("data-last-message-id") || "";
   var hasConnectedOnce = false;
   var typingTimeout = null;
+  var draftTimeout = null;
+  var typingUsers = new Map();
+
+  function renderTypingBanner() {
+    if (!typingBanner) return;
+    var names = Array.from(typingUsers.values());
+    if (!names.length) {
+      typingBanner.classList.add("hidden");
+      return;
+    }
+    var text = "";
+    if (names.length === 1) {
+      text = names[0] + " est en train d'écrire…";
+    } else if (names.length <= 3) {
+      text = names.slice(0, -1).join(", ") + " et " + names[names.length - 1] + " écrivent…";
+    } else {
+      text = names.slice(0, 3).join(", ") + " et " + (names.length - 3) + " autre(s) écrivent…";
+    }
+    typingBanner.textContent = text;
+    typingBanner.classList.remove("hidden");
+  }
 
   function scrollBottom() {
     container.scrollTop = container.scrollHeight;
@@ -150,7 +269,6 @@
     container.appendChild(wrapper);
     scrollBottom();
 
-    // Met à jour instantanément le dernier message + l'heure dans la liste des chats
     if (convList && msg.status !== "failed") {
       var convCard = convList.querySelector('[data-conv-id="' + conversationId + '"]');
       if (convCard) {
@@ -170,10 +288,20 @@
     if (!Array.isArray(messageIds)) return;
     messageIds.forEach(function (id) {
       var holder = container.querySelector('[data-msg-status-holder="' + id + '"]');
-      if (holder) {
-        holder.innerHTML = dotHtmlForStatus("read");
-      }
+      if (holder) holder.innerHTML = dotHtmlForStatus("read");
     });
+  }
+
+  function saveDraftRemote(text) {
+    fetch("/api/chat/conversations/" + conversationId + "/draft/", {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": getCookie("csrftoken"),
+      },
+      body: JSON.stringify({ draft_text: text }),
+    }).catch(function () {});
   }
 
   function resyncMissedMessages() {
@@ -192,9 +320,7 @@
 
   var socket = new window.RinoChat.Socket(conversationId, {
     onOpen: function () {
-      if (hasConnectedOnce) {
-        resyncMissedMessages();
-      }
+      if (hasConnectedOnce) resyncMissedMessages();
       hasConnectedOnce = true;
       socket.sendEvent("message.read", {});
     },
@@ -202,40 +328,43 @@
       if (evt.type === "message.new" && evt.payload) {
         appendMessage(evt.payload);
         if (evt.sender_id !== currentUserId) {
+          playNotificationBeep();
           socket.sendEvent("message.read", {});
         }
       } else if (evt.type === "inbox.update" && evt.payload) {
         var targetConvId = evt.payload.conversation_id;
-        // Si le message concerne une AUTRE conversation, mettre à jour aperçu + badges non lus en direct
-        if (targetConvId && targetConvId !== conversationId && convList) {
-          var otherCard = convList.querySelector('[data-conv-id="' + targetConvId + '"]');
-          if (otherCard) {
-            var pEl = otherCard.querySelector("[data-conv-preview]");
-            var tEl = otherCard.querySelector("[data-conv-time]");
-            if (pEl) {
-              pEl.textContent = evt.payload.content || ("📎 " + (evt.payload.attachment_name || "Pièce jointe"));
-              pEl.classList.remove("text-text-secondary");
-              pEl.classList.add("text-text", "font-semibold");
+        if (targetConvId && targetConvId !== conversationId) {
+          playNotificationBeep();
+          updateTabTitle(unreadTotal + 1);
+          if (convList) {
+            var otherCard = convList.querySelector('[data-conv-id="' + targetConvId + '"]');
+            if (otherCard) {
+              var pEl = otherCard.querySelector("[data-conv-preview]");
+              var tEl = otherCard.querySelector("[data-conv-time]");
+              if (pEl) {
+                pEl.textContent = evt.payload.content || ("📎 " + (evt.payload.attachment_name || "Pièce jointe"));
+                pEl.classList.remove("text-text-secondary");
+                pEl.classList.add("text-text", "font-semibold");
+              }
+              if (tEl) {
+                tEl.textContent = formatTime(evt.payload.created_at);
+                tEl.classList.remove("text-text-secondary");
+                tEl.classList.add("text-primary", "font-semibold");
+              }
+              var badge = otherCard.querySelector("[data-conv-unread]");
+              if (badge) {
+                var nextVal = (parseInt(badge.textContent, 10) || 0) + 1;
+                badge.textContent = nextVal > 99 ? "99+" : String(nextVal);
+              } else if (pEl && pEl.parentNode) {
+                var newBadge = document.createElement("span");
+                newBadge.setAttribute("data-conv-unread", "");
+                newBadge.className = "shrink-0 min-w-[20px] h-[20px] px-1.5 rounded-full bg-primary text-bubble-out-text text-[11px] font-bold flex items-center justify-center leading-none";
+                newBadge.textContent = "1";
+                pEl.parentNode.appendChild(newBadge);
+              }
+              convList.prepend(otherCard);
             }
-            if (tEl) {
-              tEl.textContent = formatTime(evt.payload.created_at);
-              tEl.classList.remove("text-text-secondary");
-              tEl.classList.add("text-primary", "font-semibold");
-            }
-            var badge = otherCard.querySelector("[data-conv-unread]");
-            if (badge) {
-              var nextVal = (parseInt(badge.textContent, 10) || 0) + 1;
-              badge.textContent = nextVal > 99 ? "99+" : String(nextVal);
-            } else if (pEl && pEl.parentNode) {
-              var newBadge = document.createElement("span");
-              newBadge.setAttribute("data-conv-unread", "");
-              newBadge.className = "shrink-0 min-w-[20px] h-[20px] px-1.5 rounded-full bg-primary text-bubble-out-text text-[11px] font-bold flex items-center justify-center leading-none";
-              newBadge.textContent = "1";
-              pEl.parentNode.appendChild(newBadge);
-            }
-            convList.prepend(otherCard);
           }
-          // Incrémente aussi le badge de l'icône Chats dans la sidebar
           var sidebarChats = document.querySelector('aside[data-rc-sidebar] a[aria-label="Chats"]');
           if (sidebarChats) {
             var sbBadge = sidebarChats.querySelector("[data-rc-unread-chats]");
@@ -253,11 +382,12 @@
         }
       } else if (evt.type === "message.read" && evt.payload && evt.payload.message_ids) {
         markDotsRead(evt.payload.message_ids);
-      } else if (evt.type === "typing.start" && evt.sender_id !== currentUserId && typingBanner) {
-        typingBanner.textContent = (evt.payload.display_name || "Quelqu'un") + " est en train d'écrire…";
-        typingBanner.classList.remove("hidden");
-      } else if (evt.type === "typing.stop" && typingBanner) {
-        typingBanner.classList.add("hidden");
+      } else if (evt.type === "typing.start" && evt.sender_id && evt.sender_id !== currentUserId) {
+        typingUsers.set(evt.sender_id, (evt.payload && evt.payload.display_name) || "Quelqu'un");
+        renderTypingBanner();
+      } else if (evt.type === "typing.stop" && evt.sender_id) {
+        typingUsers.delete(evt.sender_id);
+        renderTypingBanner();
       } else if (evt.type === "error" && evt.payload) {
         if (window.RinoChat.toast) {
           window.RinoChat.toast(evt.payload.message || "Échec de l'envoi du message.", "error");
@@ -267,18 +397,33 @@
   });
 
   if (input) {
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !enterToSend) {
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          if (form) form.requestSubmit();
+        } else {
+          e.preventDefault();
+        }
+      }
+    });
+
     input.addEventListener("input", function () {
       socket.sendEvent("typing.start", {});
       window.clearTimeout(typingTimeout);
       typingTimeout = window.setTimeout(function () {
         socket.sendEvent("typing.stop", {});
       }, 1500);
+
+      window.clearTimeout(draftTimeout);
+      draftTimeout = window.setTimeout(function () {
+        saveDraftRemote(input.value);
+      }, 600);
     });
   }
 
   if (form && input) {
     form.addEventListener("submit", function (event) {
-      var fileInput = form.querySelector('input[type="file"]');
       var hasFile = fileInput && fileInput.files && fileInput.files.length > 0;
       var text = input.value.trim();
       if (!hasFile && text) {
@@ -286,9 +431,9 @@
         var sent = socket.sendEvent("message.new", { content: text });
         if (sent) {
           input.value = "";
+          window.clearTimeout(draftTimeout);
           socket.sendEvent("typing.stop", {});
         } else {
-          // WebSocket hors ligne : affiche le message avec point rouge (non envoyé) + toast erreur
           appendMessage({
             id: "failed-" + Date.now(),
             sender_id: currentUserId,

@@ -17,6 +17,7 @@ from accounts.services.profile import get_user_settings, update_settings
 from core.enums import (
     FontFamily,
     GroupInvitePrivacy,
+    LanguageChoice,
     NotifyCommunityMode,
     NotifyMode,
     PrivacyLevel,
@@ -73,6 +74,7 @@ class SettingsPageView(LoginRequiredMixin, View):
         ctx = {
             "user_settings": get_user_settings(request.user),
             "themes": ThemeMode.choices,
+            "languages": LanguageChoice.choices,
             "fonts": FontFamily.choices,
             "notify_modes": NotifyMode.choices,
             "notify_community_modes": NotifyCommunityMode.choices,
@@ -90,7 +92,10 @@ class SettingsPageView(LoginRequiredMixin, View):
     def post(self, request):
         payload = {
             "theme": request.POST.get("theme"),
+            "language": request.POST.get("language"),
             "font_family": request.POST.get("font_family"),
+            "read_receipts_enabled": request.POST.get("read_receipts_enabled") == "on",
+            "enter_to_send": request.POST.get("enter_to_send") == "on",
             "notify_direct": request.POST.get("notify_direct"),
             "notify_group": request.POST.get("notify_group"),
             "notify_community": request.POST.get("notify_community"),

@@ -8,6 +8,7 @@ from django.db import models
 from core.enums import (
     FontFamily,
     GroupInvitePrivacy,
+    LanguageChoice,
     NotifyCommunityMode,
     NotifyMode,
     PrivacyLevel,
@@ -53,6 +54,11 @@ class UserSettings(models.Model):
     font_family = models.CharField(
         max_length=20, choices=FontFamily.choices, default=FontFamily.INTER
     )
+    language = models.CharField(
+        max_length=10, choices=LanguageChoice.choices, default=LanguageChoice.FR
+    )
+    read_receipts_enabled = models.BooleanField(default=True)
+    enter_to_send = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

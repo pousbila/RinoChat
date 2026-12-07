@@ -12,6 +12,9 @@ class UserSettingsSerializer(serializers.ModelSerializer):
         model = UserSettings
         fields = [
             "theme",
+            "language",
+            "read_receipts_enabled",
+            "enter_to_send",
             "notify_direct",
             "notify_group",
             "notify_community",
