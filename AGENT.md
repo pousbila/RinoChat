@@ -274,7 +274,9 @@ Le message de commit est proposé par l'agent dans la présentation finale.
 
 | Fichier              | Contenu                                         |
 |----------------------|-------------------------------------------------|
-| `PRD.md`             | Fonctionnalités V1, user stories, hors-scope    |
+| `PRD.md`             | Vision globale, architecture et exigences cadre |
+| `v1_feature.md`      | Inventaire des fonctionnalités V1 livrées       |
+| `v2_feature.md`      | Roadmap et spécifications de la V2 en cours     |
 | `SCHEMA.md`          | Schéma de base de données (Mermaid ERD)         |
 | `docs/CHARTE.md`     | Design system complet                           |
 | `docs/CONVENTIONS.md`| Conventions détaillées (sécurité, perf, scale)  |
@@ -283,18 +285,9 @@ Le message de commit est proposé par l'agent dans la présentation finale.
 
 ---
 
-## 9. Ce qui est hors scope V1 (ne jamais implémenter sans accord explicite)
+## 9. Périmètre actif
 
-- Appels audio/vidéo
-- Chiffrement bout en bout (E2E)
-- Application mobile native
-- Réactions emoji sur les messages
-- Réponses/citations de messages
-- Sous-canaux dans les communautés
-- Stickers et GIFs
-- Partage de localisation
-
-La liste complète est dans `PRD.md` section 3.
+Toujours consulter [v2_feature.md](v2_feature.md) pour les fonctionnalités de la version en cours et [v1_feature.md](v1_feature.md) pour ne pas régresser sur l'existant. Ne pas développer de fonctionnalité non décrite dans la version en cours sans accord explicite de l'utilisateur.
 
 ---
 
